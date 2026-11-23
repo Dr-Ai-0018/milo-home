@@ -133,7 +133,7 @@ def test_same_generation_retains_native_unknown_and_restores_without_original_ho
     before = NativeMessageStore(journal).inspect(run_id)
     captured = capture(paired_reply_case)
     manifest = json.loads((root / "archive/manifest.json").read_bytes())
-    assert manifest["version"] == 4 and "replies" in manifest["components"]
+    assert manifest["version"] == 5 and "replies" in manifest["components"]
     assert manifest["public_assets"] == {"source": None, "index": []}
     home.rename(root / "original-home-away")
     report = rehearse_generation(root / "archive", root / "restored", captured["manifest_sha256"])

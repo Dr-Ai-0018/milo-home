@@ -30,7 +30,9 @@ from .workspace_git import expanded_bytes, snapshot, validate_repository
 FIRST_PAIRED_SCHEMA = 18
 
 
-def business_state(database, budget, *, archive_schema=None, native_replies=False):
+def business_state(
+    database, budget, *, archive_schema=None, native_replies=False, autonomous=False
+):
     with database.connect() as connection:
         connection.execute("PRAGMA query_only=ON")
         connection.execute("BEGIN")
@@ -90,6 +92,10 @@ def business_state(database, budget, *, archive_schema=None, native_replies=Fals
             from .paired_native_replies import reply_business_state
 
             result["native_replies"] = reply_business_state(connection)
+        if autonomous and version >= 37:
+            from .paired_autonomous import activity_business_state
+
+            result["autonomous"] = activity_business_state(connection)
         return result
 
 
@@ -142,6 +148,7 @@ def rehearse_historical_business(source, destination, budget, schema):
             ).fetchone()[0],
             "active_work_windows_retained": len(recovery["active_work_windows"]),
             "active_main_creations_retained": len(recovery["active_main_creations"]),
+            "active_activity_attempts_retained": len(recovery.get("active_activity_attempts", [])),
             "private_runtime_required": recovery["private_runtime_required"],
             "automatic_wakeup": False,
         }
@@ -202,6 +209,7 @@ def check_association(
     source_home=None,
     reply_routes=None,
     budget=256 * 1024 * 1024,
+    database=None,
 ):
     journal = PrivateJournal(home, initialize=False, read_only=True)
     linked = journal.business_binding()
@@ -244,12 +252,21 @@ def check_association(
         {k: v for k, v in row.items() if k != "binding_id"} for row in business["starts"]
     ]
     work_streams = [row for row in streams if row["window_id"] is not None]
-    reply_streams = [row for row in streams if row["window_id"] is None]
+    activity_ids = {
+        row["stream_id"] for row in business.get("autonomous", {}).get("executions", [])
+    }
+    activity_streams = [row for row in streams if row["stream_id"] in activity_ids]
+    reply_streams = [
+        row for row in streams if row["window_id"] is None and row["stream_id"] not in activity_ids
+    ]
     if work_streams != expected_streams or any(
         row["binding_id"] != linked.binding_id for row in business["starts"]
     ):
         raise ValueError("Original stream/window/task associations differ")
+    from .paired_autonomous import check_activity_association
     from .paired_native_replies import check_reply_association
+
+    check_activity_association(business, database, journal, activity_streams)
 
     active_native = check_reply_association(business, journal, reply_streams, reply_routes, budget)
     if business["active_legacy"] != active_native:
@@ -284,7 +301,9 @@ def source_state(
     reply_directory=None,
 ):
     lease.verify()
-    business = business_state(database, budget, native_replies=reply_directory is not None)
+    business = business_state(
+        database, budget, native_replies=reply_directory is not None, autonomous=True
+    )
     routes = None
     if reply_directory is not None:
         from .reply_route_backup import route_inventory
@@ -296,7 +315,9 @@ def source_state(
             PrivateJournal(home, initialize=False, read_only=True).fingerprint(),
             budget,
         )
-    linked = check_association(business, home, workspace, reply_routes=routes, budget=budget)
+    linked = check_association(
+        business, home, workspace, reply_routes=routes, budget=budget, database=database
+    )
     metadata = os.fstat(lease.descriptor)
     if (
         linked["database"] != str(lease.canonical)

@@ -102,11 +102,24 @@ def work_recovery_snapshot(connection, now: int) -> dict:
             "OR EXISTS (SELECT 1 FROM work_main_creations)"
         ).fetchone()[0]
     )
-    return {
+    result = {
         "active_work_windows": windows,
         "active_main_creations": creations,
         "private_runtime_required": required,
     }
+    if connection.execute("PRAGMA user_version").fetchone()[0] >= 36:
+        result["active_activity_attempts"] = [
+            dict(row)
+            for row in connection.execute(
+                "SELECT id,opportunity_id,state,created_at,deadline_at,"
+                "deadline_at<=? AS deadline_exceeded "
+                "FROM autonomous_attempts WHERE state IN "
+                "('reserved','running','stopping','needs_reconciliation') ORDER BY sequence",
+                (now,),
+            )
+        ]
+        result["private_runtime_required"] = required or bool(result["active_activity_attempts"])
+    return result
 
 
 def inspect_constraints(connection, report, version):
@@ -208,9 +221,10 @@ def inspect_database(path: Path, *, clock=time.time) -> dict:
         for key, reason in [
             ("active_work_windows", "active_work_window_needs_observation"),
             ("active_main_creations", "active_main_creation_needs_observation"),
+            ("active_activity_attempts", "active_activity_attempt_needs_observation"),
             ("private_runtime_required", "private_work_runtime_required"),
         ]:
-            if report[key]:
+            if report.get(key):
                 report["attention"].append(reason)
         report["blocked_messages"] = connection.execute(
             "SELECT count(*) FROM wake_event_delivery JOIN wake_events "

@@ -69,7 +69,7 @@ def verify_public_source(store, index):
 
 def verify_public_archive(manifest, index):
     scope = manifest.get("public_assets")
-    if manifest["version"] == 4:
+    if manifest["version"] in {4, 5}:
         if (
             not isinstance(scope, dict)
             or set(scope) != {"source", "index"}

@@ -77,7 +77,7 @@ def _generation_manifest(
     home, workspace, output, started, before, components, observations, budget
 ):
     return {
-        "version": 4,
+        "version": 5 if "autonomous" in before["business"] else 4,
         "kind": "offline-paired-generation",
         "generation": uuid4().hex,
         "started_at": started,
@@ -153,7 +153,9 @@ def capture_generation(
             raise ValueError("Captured business snapshot failed inspection")
         snapshot = Database(output / "business.sqlite3")
         if (
-            business_state(snapshot, budget, native_replies=reply_directory is not None)
+            business_state(
+                snapshot, budget, native_replies=reply_directory is not None, autonomous=True
+            )
             != before["business"]
         ):
             raise ValueError("Captured business snapshot differs from the generation baseline")
@@ -259,6 +261,7 @@ def verified_generation(archive, digest, budget):
             budget,
             archive_schema=schema,
             native_replies=replies_included,
+            autonomous=manifest["version"] == 5,
         )
         != manifest["baseline"]["business"]
     ):
@@ -288,6 +291,7 @@ def verified_generation(archive, digest, budget):
         source_home=Path(manifest["home"]),
         reply_routes=reply_routes,
         budget=budget,
+        database=Database(archive / "business.sqlite3"),
     )
     verify_observation_sources(archive, manifest, budget=budget)
     return manifest
@@ -333,6 +337,7 @@ def rehearse_generation(archive, output, digest, *, budget=DEFAULT_BUDGET):
         budget,
         archive_schema=schema,
         native_replies=replies_included,
+        autonomous=manifest["version"] == 5,
     )
     if copied != manifest["baseline"]["business"]:
         raise ValueError("Restored business content differs from the generation")
@@ -355,6 +360,7 @@ def rehearse_generation(archive, output, digest, *, budget=DEFAULT_BUDGET):
         source_home=Path(manifest["home"]),
         reply_routes=manifest["baseline"].get("reply_routes"),
         budget=budget,
+        database=Database(output / "business.sqlite3"),
     )
     attachments = restore_attachments(
         archive, output, attachment_index(Database(output / "business.sqlite3"), budget), budget

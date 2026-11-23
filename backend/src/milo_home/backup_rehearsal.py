@@ -54,6 +54,7 @@ def rehearse_backup(source: Path, destination: Path) -> dict:
         "active_runs_retained": len(inspection["active_runs"]),
         "active_work_windows_retained": len(inspection["active_work_windows"]),
         "active_main_creations_retained": len(inspection["active_main_creations"]),
+        "active_activity_attempts_retained": len(inspection.get("active_activity_attempts", [])),
         "private_runtime_required": inspection["private_runtime_required"],
         "blocked_messages": inspection["blocked_messages"],
         "attention": inspection["attention"],

@@ -78,7 +78,7 @@ def round_trip(case, capture_, *, reply=False):
     captured = capture_(case, public_asset_store=service.store)
     archive = root / "archive"
     manifest = verified_generation(archive, captured["manifest_sha256"], BUDGET)
-    assert manifest["version"] == 4
+    assert manifest["version"] == 5
     assert ("replies" in manifest["components"]) is reply
     assert manifest["public_assets"]["index"] == expected
     (root / "public-store").rename(root / "original-store-away")

@@ -8,7 +8,7 @@ import os
 import re
 from dataclasses import asdict
 
-from . import journal_retention_reply, journal_retention_work
+from . import journal_retention_activity, journal_retention_reply, journal_retention_work
 from .codex_rpc import ProtocolError
 from .journal_retention_facts import RetentionBlocked, digest, one, require
 from .native_policy import NativePolicy, NativePolicyStore
@@ -243,11 +243,26 @@ def inspect_stream(runtime, stream_id, *, lease, reply_directory=None):
         require(
             not credential.exists() and not credential.is_symlink(), "temporary_credentials_present"
         )
-        inspector = (
-            journal_retention_work if snapshot["work"] is not None else journal_retention_reply
-        )
         with runtime.database.connect() as connection:
             connection.execute("BEGIN")
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            activity = (
+                version >= 37
+                and connection.execute(
+                    "SELECT 1 FROM autonomous_execution WHERE stream_id=?", (stream_id,)
+                ).fetchone()
+                is not None
+            )
+            require(not activity or snapshot["work"] is None, "stream_source_conflict")
+            inspector = (
+                journal_retention_activity
+                if activity
+                else (
+                    journal_retention_work
+                    if snapshot["work"] is not None
+                    else journal_retention_reply
+                )
+            )
             identity = _business_identity(connection, linked, binding)
             business = inspector.read_business(connection, snapshot)
         # ServiceDatabase has now restored root; only now read private ledgers.

@@ -129,7 +129,7 @@ def validate_settlement(record, entries, settlement):
         or not isinstance(scope, dict)
         or settlement.get("blocked_by") != []
         or re.fullmatch(r"[0-9a-f]{64}", str(settlement.get("business_digest"))) is None
-        or scope.get("kind") not in {"work", "native_reply"}
+        or scope.get("kind") not in {"work", "native_reply", "activity"}
         or scope.get("stream_id") != record["stream"]
         or scope.get("binding_fingerprint") != record["fingerprint"]
     ):

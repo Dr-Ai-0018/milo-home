@@ -32,9 +32,9 @@ def reply_scope(manifest):
         raise ValueError("Unsupported paired generation")
     version = manifest["version"]
     components = manifest.get("components")
-    if version not in {1, 2, 3, 4} or not isinstance(components, dict):
+    if version not in {1, 2, 3, 4, 5} or not isinstance(components, dict):
         raise ValueError("Unsupported paired generation")
-    replies = version == 3 or (version == 4 and "replies" in components)
+    replies = version == 3 or (version in {4, 5} and "replies" in components)
     expected = {"runtime", "native", "workspace"} | ({"replies"} if replies else set())
     if set(components) != expected:
         raise ValueError("Paired components differ from their declared version")
@@ -42,6 +42,8 @@ def reply_scope(manifest):
     if not isinstance(baseline, dict) or not isinstance(baseline.get("business"), dict):
         raise ValueError("Invalid paired business scope")
     business = baseline.get("business", {})
+    if ("autonomous" in business) != (version == 5):
+        raise ValueError("Paired activity scope differs from its declared version")
     present = [
         "reply_source" in manifest,
         "reply_routes" in baseline,
