@@ -20,6 +20,7 @@ EXECUTION_FILES = (
     "milo-home-maintenance.service",
     "milo-home-maintenance.timer",
 )
+ACTIVITY_FILES = ("milo-home-activity.service", "milo-home-activity.timer")
 
 
 def absolute(value):
@@ -103,6 +104,11 @@ def parser():
         "--execution", action="store_true", help="Also render disabled timer files"
     )
     command.add_argument("--owner", type=UUID)
+    command.add_argument(
+        "--activities",
+        action="store_true",
+        help="Also render opt-in activity files; requires --execution",
+    )
     command.add_argument("--session", type=UUID)
     command.add_argument(
         "--out",
@@ -148,7 +154,11 @@ def replacements(args, configuration, available):
             raise ValueError("Incomplete deployment storage configuration")
         if root is not None:
             writable.append(absolute(root))
-    protected = [code, static, *map(absolute, configuration.get("paths.protected_roots"))]
+    protected = [
+        code,
+        static,
+        *map(absolute, configuration.get("paths.protected_roots")),
+    ]
     for target in writable:
         if any(target.is_relative_to(p) or p.is_relative_to(target) for p in protected):
             raise ValueError(
@@ -192,11 +202,18 @@ def replacements(args, configuration, available):
 def render(args, *, available=None):
     # Deployment previews represent the explicitly selected file, not whatever
     # business environment happens to be inherited by the operator's shell.
+    activities = getattr(args, "activities", False)
+    if activities and not args.execution:
+        raise ValueError("Activity preview requires explicit execution templates")
     configuration = load_configuration(args.config, environment={})
     values = replacements(
         args, configuration, os.sched_getaffinity(0) if available is None else available
     )
-    files = API_FILES + (EXECUTION_FILES if args.execution else ())
+    files = (
+        API_FILES
+        + (EXECUTION_FILES if args.execution else ())
+        + (ACTIVITY_FILES if activities else ())
+    )
     rendered = {}
     for name in files:
         template = (TEMPLATES / name).read_text()
@@ -212,6 +229,7 @@ def render(args, *, available=None):
                 "config_sha256": hashlib.sha256(args.config.read_bytes()).hexdigest(),
                 "cpus": values["CPUS"],
                 "execution_templates": args.execution,
+                "activity_templates": activities,
                 "installed": False,
                 "files": {
                     key: hashlib.sha256(value.encode()).hexdigest()

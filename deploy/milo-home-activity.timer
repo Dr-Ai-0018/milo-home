@@ -1,0 +1,11 @@
+[Unit]
+Description=Check saved autonomous opportunities without creating new invitations
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+Unit=milo-home-activity.service
+
+[Install]
+WantedBy=timers.target

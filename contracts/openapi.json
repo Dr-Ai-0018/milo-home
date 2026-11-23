@@ -5759,7 +5759,7 @@
           "autonomous-activities"
         ],
         "summary": "Overview",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "overview_api_activities_overview_get",
         "responses": {
           "200": {
@@ -5886,7 +5886,7 @@
           "autonomous-activities"
         ],
         "summary": "Activities",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "activities_api_activities_get",
         "security": [
           {
@@ -6045,7 +6045,7 @@
           "autonomous-activities"
         ],
         "summary": "Control",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "control_api_activities_control_post",
         "security": [
           {
@@ -6194,7 +6194,7 @@
           "autonomous-activities"
         ],
         "summary": "Activity",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "activity_api_activities__activity_id__get",
         "security": [
           {
@@ -6333,7 +6333,7 @@
           "autonomous-activities"
         ],
         "summary": "Attempts",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "attempts_api_activities__activity_id__attempts_get",
         "security": [
           {
@@ -6502,7 +6502,7 @@
           "autonomous-activities"
         ],
         "summary": "Attempt",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "attempt_api_activity_attempts__attempt_id__get",
         "security": [
           {
@@ -6641,7 +6641,7 @@
           "autonomous-activities"
         ],
         "summary": "Stop",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "stop_api_activity_attempts__attempt_id__stop_post",
         "security": [
           {
@@ -6810,7 +6810,7 @@
           "autonomous-activities"
         ],
         "summary": "Receipt",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "receipt_api_activity_attempts__attempt_id__receipt_get",
         "security": [
           {
@@ -6949,7 +6949,7 @@
           "autonomous-activities"
         ],
         "summary": "Files",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "files_api_activity_attempts__attempt_id__files_get",
         "security": [
           {
@@ -7088,7 +7088,7 @@
           "autonomous-activities"
         ],
         "summary": "Download",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "download_api_activity_attempts__attempt_id__files__file_id__download_get",
         "security": [
           {
@@ -7238,7 +7238,7 @@
           "autonomous-activities"
         ],
         "summary": "Archive",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "archive_api_activity_attempts__attempt_id__files_archive_post",
         "security": [
           {
@@ -7388,7 +7388,7 @@
           "autonomous-activities"
         ],
         "summary": "Publications",
-        "description": "Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.",
+        "description": "Requires independent activity access. Persistence reads, future-start control, finite scheduling and native stop are connected. Receipt, file and publication delivery return 503 until connected; historical attempts without native execution evidence also return 503 for stop.",
         "operationId": "publications_api_activity_attempts__attempt_id__publications_get",
         "security": [
           {

@@ -95,6 +95,42 @@ def test_failed_result_latches_service_and_next_check_does_not_retry(consumer):
         assert service_row(connection)["fault_code"] == "execution_failed"
 
 
+def test_real_choice_saves_future_then_same_main_continues_once_and_finishes(consumer):
+    import json
+
+    (case, worker, _, _), _, tick = consumer
+    runtime = worker.runtime
+    case[3][0] = "choose"
+    assert tick() == {"outcome": "completed", "turns": 1}
+    with runtime.database.snapshot() as connection:
+        activity = connection.execute("SELECT * FROM autonomous_activities").fetchone()
+        next_ = connection.execute(
+            "SELECT * FROM autonomous_opportunities WHERE state='scheduled'"
+        ).fetchone()
+        assert activity["origin"] == "native_result" and next_["activity_id"] == activity["id"]
+    before = case[2].read_bytes()
+    assert tick()["turns"] == 0 and case[2].read_bytes() == before
+    case[0][1][0] = next_["due_at"]
+    case[3][0] = "finish"
+    assert tick() == {"outcome": "completed", "turns": 1}
+    requests = [json.loads(line) for line in case[2].read_text().splitlines()]
+    assert len([r for r in requests if r["method"] == "turn/start"]) == 2
+    resumes = [r["params"] for r in requests if r["method"] == "thread/resume"]
+    assert len(resumes) == 2 and all(r["threadId"] == "synthetic-main" for r in resumes)
+    with runtime.database.snapshot() as connection:
+        assert (
+            connection.execute("SELECT state FROM autonomous_activities").fetchone()[0]
+            == "completed"
+        )
+        assert (
+            connection.execute(
+                "SELECT count(*) FROM autonomous_opportunities WHERE state='scheduled'"
+            ).fetchone()[0]
+            == 0
+        )
+    assert tick()["turns"] == 0
+
+
 def test_disable_during_running_only_closes_future_claims(consumer, monkeypatch):
     from milo_home.autonomous_delivery import AutonomousDelivery
 

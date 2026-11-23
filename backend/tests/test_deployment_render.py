@@ -88,6 +88,34 @@ def test_workers_keep_native_binding_and_have_no_fixed_model(deployment):
     assert manifest["installed"] is False and len(manifest["files"]) == 9
 
 
+def test_activity_templates_are_opt_in_and_systemd_validated_without_installing(
+    deployment, tmp_path
+):
+    arguments, owner, session = deployment
+    args = renderer.parser().parse_args(arguments + ["--activities"])
+    with pytest.raises(ValueError, match="execution templates"):
+        renderer.render(args, available={0})
+    args = renderer.parser().parse_args(
+        arguments + ["--execution", "--activities", "--owner", owner, "--session", session]
+    )
+    files = renderer.render(args, available=os.sched_getaffinity(0))
+    activity = files["milo-home-activity.service"]
+    assert "activity take-next" in activity and "--native-home" in activity
+    assert "--run-directory" not in activity and "--model" not in activity
+    assert "AllowedCPUs=" in activity and "CPUQuota=50%" in activity
+    assert "Restart=no" in activity and "%d/provider-key" in activity
+    assert json.loads(files["manifest.json"])["installed"] is False
+    units = []
+    for name in renderer.ACTIVITY_FILES:
+        path = tmp_path / name
+        path.write_text(files[name])
+        units.append(str(path))
+    checked = subprocess.run(
+        ["systemd-analyze", "verify", *units], capture_output=True, text=True, timeout=10
+    )
+    assert checked.returncode == 0, checked.stderr
+
+
 def test_cpu_override_cannot_escape_current_cpuset():
     assert renderer.cpu_selection("9,3,9", {3, 9}) == [3, 9]
     with pytest.raises(ValueError):

@@ -39,7 +39,12 @@ def apply_command_defaults(args):
         "restore-entries",
         "show",
     }
-    activity_execution = command == "activity" and args.activity_action in {"run", "recover"}
+    activity_execution = command == "activity" and args.activity_action in {
+        "run",
+        "recover",
+        "take-next",
+        "service",
+    }
     if command not in ACCOUNT_COMMANDS and not capture and not maintenance:
         return
     configuration = load_configuration()

@@ -27,8 +27,8 @@ from .routes import User
 
 NOTICE = (
     "Requires independent activity access. "
-    "Persistence reads, future-start control and native attempt stop are connected. "
-    "Delivery returns 503 until its backend stage is connected; historical attempts "
+    "Persistence reads, future-start control, finite scheduling and native stop are connected. "
+    "Receipt, file and publication delivery return 503 until connected; historical attempts "
     "without native execution evidence also return 503 for stop."
 )
 router = APIRouter(prefix="/api", tags=["autonomous-activities"])

@@ -5,6 +5,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from uuid import NAMESPACE_URL, uuid5
 
 scenario, output = sys.argv[1:]
 thread_id = None
@@ -62,6 +63,20 @@ for line in sys.stdin:
             "next_check_at": None,
             "intention": None,
         }
+        if scenario == "choose":
+            context = json.loads(request["params"]["input"][0]["text"].rsplit("\n", 1)[-1])
+            result.update(
+                choice="continue",
+                next_check_at=context["deadline_at"] + 30,
+                intention={
+                    "id": str(uuid5(NAMESPACE_URL, context["attempt_id"])),
+                    "title": "自己选的小事",
+                    "summary": "合成真实接续",
+                    "description": "下次继续",
+                },
+            )
+        elif scenario == "finish":
+            result.update(choice="finish", goal_completed=True)
         text = json.dumps(result, ensure_ascii=False)
         if scenario == "invalid":
             text = "invalid structured activity result"

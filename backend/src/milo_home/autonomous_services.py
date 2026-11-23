@@ -67,6 +67,9 @@ class AutonomousServices:
         self.boot = current_boot() if boot is None else boot
 
     def configure(self, runtime, timer_unit, *, enabled=False):
+        if runtime.native_policy is None:
+            raise ValueError("Activity service requires the original native policy")
+        runtime.verify_execution_rules()
         if not re.fullmatch(r"[A-Za-z0-9_.@-]+\.timer", timer_unit) or type(enabled) is not bool:
             raise ValueError("An explicit activity timer and boolean enablement are required")
         with execution_lock(self.database) as lease:

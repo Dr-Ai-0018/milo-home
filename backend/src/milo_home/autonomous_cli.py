@@ -61,17 +61,27 @@ def add_commands(commands):
             action.add_argument("--policy-revision", type=revision, required=True)
             action.add_argument("--activity-id", type=UUID)
             action.add_argument("--activity-revision", type=revision)
-    run = actions.add_parser("run", help="沿原主对话显式执行一个已保存机会，可能产生费用")
-    run.add_argument("--opportunity", type=UUID, required=True)
-    run.add_argument("--native-home", type=Path, required=True)
-    run.add_argument("--profile", type=Path)
-    run.add_argument("--credential-file", type=Path)
-    run.add_argument("--timeout", type=int, default=3600, help="1–3600秒，准备和执行共用")
-    run.add_argument("--execute", action="store_true", required=True)
+    for name in ("run", "take-next"):
+        run = actions.add_parser(name, help="沿原主对话至多执行一个真实机会，可能产生费用")
+        if name == "run":
+            run.add_argument("--opportunity", type=UUID, required=True)
+        run.add_argument("--native-home", type=Path, required=True)
+        run.add_argument("--profile", type=Path)
+        run.add_argument("--credential-file", type=Path)
+        run.add_argument("--timeout", type=int, default=3600, help="1–3600秒，准备和执行共用")
+        run.add_argument("--execute", action="store_true", required=True)
     recovery = actions.add_parser("recover", help="只停止核对原执行并补保存，不发送原生请求")
     recovery.add_argument("--attempt", type=UUID, required=True)
     recovery.add_argument("--native-home", type=Path, required=True)
     recovery.add_argument("--confirm-stop", action="store_true", required=True)
+    service = actions.add_parser("service", help="独立活动服务登记、停用及明确恢复；不安装timer")
+    services = service.add_subparsers(dest="service_action", required=True)
+    for name in ("register", "status", "disable", "resume"):
+        command = services.add_parser(name)
+        if name == "register":
+            command.add_argument("--native-home", type=Path, required=True)
+            command.add_argument("--timer-unit", required=True)
+            command.add_argument("--enable", action="store_true")
 
 
 def local_show(database, args):
@@ -101,7 +111,10 @@ def handle(database, args):
     with database.connect() as connection:
         if connection.execute("PRAGMA user_version").fetchone()[0] != CURRENT_SCHEMA_VERSION:
             raise ValueError("Activity management requires the current schema; it does not migrate")
-    if args.activity_action in {"run", "recover"}:
+    if args.activity_action == "service":
+        service_command(database, args)
+        return
+    if args.activity_action in {"run", "recover", "take-next"}:
         from .autonomous_execution_cli import execute
 
         result = execute(database, args)
@@ -150,3 +163,29 @@ def handle(database, args):
             activity_revision=args.activity_revision,
         )
     print(json.dumps(result, ensure_ascii=False))
+
+
+def service_command(database, args):
+    from .autonomous_services import AutonomousServices, service_row
+    from .codex_journal import PrivateJournal
+    from .work_runtime import WorkRuntime
+
+    store = AutonomousServices(database)
+    if args.service_action == "register":
+        runtime = WorkRuntime(database, PrivateJournal(args.native_home, initialize=False))
+        store.configure(runtime, args.timer_unit, enabled=args.enable)
+    elif args.service_action == "disable":
+        store.disable()
+    elif args.service_action == "resume":
+        store.resume()
+    with database.snapshot() as connection:
+        row = service_row(connection)
+        result = {"registered": row is not None, "automatic_execution_requested": False}
+        if row:
+            result.update(
+                enabled=bool(row["enabled"]),
+                revision=row["revision"],
+                fault=row["fault_code"],
+                checked_at=row["checked_at"],
+            )
+    print(json.dumps(result))
