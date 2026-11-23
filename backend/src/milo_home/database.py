@@ -44,6 +44,7 @@ MIGRATIONS = (
     (33, "033_work_revisit_claims.sql"),
     (34, "034_public_notes.sql"),
     (35, "035_public_works.sql"),
+    (36, "036_autonomous_sources.sql"),
 )
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1][0]
 RECORD_TABLES = (
@@ -124,6 +125,14 @@ RECORD_TABLES = (
     "public_work_revisions",
     "public_work_assets",
     "public_work_revision_assets",
+    "autonomous_access",
+    "autonomous_policy_revisions",
+    "autonomous_policy",
+    "autonomous_activities",
+    "autonomous_activity_revisions",
+    "autonomous_opportunities",
+    "autonomous_attempts",
+    "autonomous_controls",
 )
 
 

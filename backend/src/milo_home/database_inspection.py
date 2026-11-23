@@ -3,6 +3,7 @@
 import time
 from pathlib import Path
 
+from .autonomous_integrity import autonomous_constraints_ok
 from .database import CURRENT_SCHEMA_VERSION, RECORD_TABLES
 from .public_notes_integrity import public_notes_constraints_ok
 from .public_works_integrity import public_works_constraints_ok
@@ -111,6 +112,8 @@ def inspect_constraints(connection, report, version):
         checks.append(("public_notes", public_notes_constraints_ok))
     if version >= 35:
         checks.append(("public_works", public_works_constraints_ok))
+    if version >= 36:
+        checks.append(("autonomous", autonomous_constraints_ok))
     for name, check in checks:
         valid = check(connection)
         report[f"{name}_constraints_ok"] = valid
