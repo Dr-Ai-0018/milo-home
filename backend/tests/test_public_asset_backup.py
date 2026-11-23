@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import pytest
 from test_execution_control import execution_case as execution_case
-from test_paired_backup import capture
+from test_paired_backup import capture, generation_case
 from test_paired_backup import paired_case as paired_case
 from test_paired_native_replies import capture as capture_with_replies
 from test_paired_native_replies import paired_reply_case as paired_reply_case
@@ -69,7 +69,7 @@ def seed(root, database):
     return service, works
 
 
-def round_trip(case, capture_, *, reply=False):
+def round_trip(case, capture_, *, reply=False, legacy=False):
     root, database = case[:2]
     service, works = seed(root, database)
     expected = public_asset_index(database, BUDGET)
@@ -77,8 +77,17 @@ def round_trip(case, capture_, *, reply=False):
     original = {item["id"]: service.store.read(item["work_id"], item) for item in expected}
     captured = capture_(case, public_asset_store=service.store)
     archive = root / "archive"
+    if legacy:
+        path = archive / "manifest.json"
+        manifest = json.loads(path.read_bytes())
+        manifest["version"] = 4
+        manifest["baseline"]["business"].pop("autonomous")
+        manifest.pop("activity_recovery_files")
+        data = json_bytes(manifest)
+        path.write_bytes(data)
+        captured["manifest_sha256"] = hashlib.sha256(data).hexdigest()
     manifest = verified_generation(archive, captured["manifest_sha256"], BUDGET)
-    assert manifest["version"] == 5
+    assert manifest["version"] == (4 if legacy else 5)
     assert ("replies" in manifest["components"]) is reply
     assert manifest["public_assets"]["index"] == expected
     (root / "public-store").rename(root / "original-store-away")
@@ -103,8 +112,9 @@ def round_trip(case, capture_, *, reply=False):
     assert result["file_restore_verified"]
 
 
-def test_v4_nonempty_public_assets_restore_without_replies(paired_case):
-    round_trip(paired_case, capture)
+@pytest.mark.parametrize("legacy", [False, True])
+def test_nonempty_public_assets_restore_without_replies(paired_case, legacy):
+    round_trip(paired_case, capture, legacy=legacy)
 
 
 def test_v4_nonempty_public_assets_restore_with_native_reply_mapping(paired_reply_case):
@@ -194,7 +204,9 @@ def test_public_capacity_counts_orphans_and_preflight_adds_four_copies(paired_ca
     fact = directory_fact("public_assets", service.store.root, limit=service.store.max_bytes)
     used = sum(asset["size_bytes"] for asset in public_asset_index(database, BUDGET))
     assert fact.complete and fact.used_bytes == used + pending.stat().st_size
-    monkeypatch.setattr(module, "source_state", lambda *a, **kw: {"estimated_peak_bytes": 1000})
+    monkeypatch.setattr(
+        module, "source_state", lambda *a, **kw: {"estimated_peak_bytes": 1000, "business": {}}
+    )
     monkeypatch.setattr(module.shutil, "disk_usage", lambda _: SimpleNamespace(free=10 * BUDGET))
     result = preflight_backup(
         database,
@@ -227,6 +239,8 @@ def historical_roundtrip(case, captured, version):
     manifest = json.loads(path.read_text())
     manifest["version"] = version
     manifest.pop("public_assets")
+    manifest["baseline"]["business"].pop("autonomous")
+    manifest.pop("activity_recovery_files")
     data = json_bytes(manifest)
     path.write_bytes(data)
     digest = hashlib.sha256(data).hexdigest()
@@ -268,6 +282,47 @@ def test_legacy_v2_private_attachments_restore_unchanged(paired_case):
 
 def test_legacy_v3_native_reply_scope_restores_unchanged(paired_reply_case):
     historical_roundtrip(paired_reply_case, capture_with_replies(paired_reply_case), 3)
+
+
+def test_real_v35_generation_keeps_old_records_without_creating_activity_tables(
+    request, monkeypatch, tmp_path, private_runtime_directory
+):
+    import milo_home.database as schema
+    import milo_home.database_inspection as inspection
+    import milo_home.paired_backup as paired
+    import milo_home.paired_backup_state as state
+
+    # Produce an actual old schema with old migrations; no newer tables disguised by a pragma.
+    with monkeypatch.context() as old:
+        old.setattr(
+            schema, "MIGRATIONS", tuple(item for item in schema.MIGRATIONS if item[0] <= 35)
+        )
+        for module in (schema, inspection, paired, state):
+            old.setattr(module, "CURRENT_SCHEMA_VERSION", 35)
+        old.setattr(
+            inspection,
+            "RECORD_TABLES",
+            tuple(t for t in schema.RECORD_TABLES if not t.startswith("autonomous_")),
+        )
+        execution = request.getfixturevalue("execution_case")
+        case = generation_case(execution, tmp_path, private_runtime_directory, work_stream=False)
+        service, works = seed(case[0], case[1])
+        captured = capture(case, public_asset_store=service.store)
+    root = case[0]
+    manifest = verified_generation(root / "archive", captured["manifest_sha256"], BUDGET)
+    assert manifest["version"] == 4 and "autonomous" not in manifest["baseline"]["business"]
+    result = rehearse_generation(root / "archive", root / "restored", captured["manifest_sha256"])
+    assert result["business"]["schema_version"] == 35 and not result["automatic_resume"]
+    assert result["business"]["record_counts"] == manifest["baseline"]["business"]["record_counts"]
+    restored = Database(root / "restored/business.sqlite3")
+    with restored.snapshot() as connection:
+        assert not connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE name LIKE 'autonomous_%'"
+        ).fetchone()
+    public = PublicWorks(
+        restored, store=PublicAssetStore(root / "restored/public-assets", max_bytes=BUDGET)
+    )
+    assert all(public.show(work["id"]) == work for work in works)
 
 
 def test_public_asset_store_is_wired_through_real_backup_cli(paired_case, monkeypatch, capsys):

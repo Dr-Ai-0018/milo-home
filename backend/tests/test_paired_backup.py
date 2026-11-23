@@ -36,22 +36,25 @@ def paired_case(execution_case, tmp_path, private_runtime_directory):
     return generation_case(execution_case, tmp_path, private_runtime_directory)
 
 
-def generation_case(execution_case, tmp_path, private_runtime_directory):
+def generation_case(execution_case, tmp_path, private_runtime_directory, *, work_stream=True):
     root = private_runtime_directory("milo-generation-")
     work, _, _, now = execution_case
     home = root / "home"
     thread = str(uuid4())
     journal = journal_at(home, tmp_path, thread=thread)
     runtime = WorkRuntime(work[0], journal, lambda: now[0])
-    _, window = reserve(execution_case)
+    window = reserve(execution_case)[1] if work_stream else None
+    intent = None
     with execution_lock(work[0]) as lease:
         bind((execution_case, runtime, journal), lease)
-        intent = runtime.claim_start(work[1], window["id"], lease=lease)
-    journal.record(
-        intent.stream_id,
-        {"kind": "intent", "request": {"id": 1, "method": "turn/start"}},
-    )
-    journal.record(intent.stream_id, {"kind": "unknown", "id": 1})
+        if window is not None:
+            intent = runtime.claim_start(work[1], window["id"], lease=lease)
+    if intent is not None:
+        journal.record(
+            intent.stream_id,
+            {"kind": "intent", "request": {"id": 1, "method": "turn/start"}},
+        )
+        journal.record(intent.stream_id, {"kind": "unknown", "id": 1})
     (home / "sessions").mkdir(mode=0o700)
     (home / "sessions/rollout.jsonl").write_text(
         json.dumps({"type": "session_meta", "payload": {"id": thread}}) + "\n"

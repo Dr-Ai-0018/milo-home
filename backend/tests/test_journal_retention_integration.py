@@ -160,7 +160,7 @@ def test_paired_cold_native_reply_restores_all_original_links_without_source_hom
         reply_directory=directory,
     )
     manifest = json.loads((root / "archive/manifest.json").read_bytes())
-    assert manifest["version"] == 3
+    assert manifest["version"] == 5 and "replies" in manifest["components"]
     observations = manifest["process_observations"]["after"]
     assert observations["version"] == 2 and observations["archived_count"] == 1
     home.rename(home.with_name("source-home-unavailable"))
