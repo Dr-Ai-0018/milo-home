@@ -1,39 +1,34 @@
-"""Bound one ordinary reply to its saved run identity and verified native process."""
+"""Ordinary reply authorization adapted to the shared native process lifecycle."""
 
-import os
 import time
 
-from .codex_config import private_read
 from .codex_process import DirectUnit
 from .codex_rpc import ProtocolError, StdioRpc
 from .errors import ApiError
 from .execution_pulse import PULSE_INTERVAL
+from .native_process import NativeProcess
 from .native_reply_delivery import NativeReplyDelivery
 from .native_reply_route import save_native_route
-from .work_output import OutputPolicy
-from .work_stop import boot_id
 from .worker import validate_unit
 
 
-class NativeReplyProcess:
+class NativeReplyProcess(NativeProcess):
     def __init__(self, worker, run_id, ticket, *, lease):
+        super().__init__(
+            worker.native_runtime,
+            worker.config,
+            worker.credential,
+            lease,
+            unit_factory=DirectUnit,
+            rpc_factory=StdioRpc,
+        )
         self.worker = worker
-        self.runtime = worker.native_runtime
         self.store = worker.store
         self.owner = worker.owner
         self.run_id = run_id
         self.ticket = ticket
-        self.lease = lease
-        self.unit = None
-        self.rpc = None
-        self.delivery = None
-        self.stream_id = None
-        self.environment_file = None
-        self.environment_created = False
         self.pulse = None
         self.next_pulse = 0
-        self.failure_code = "configuration_error"
-        self.closed = None
         self.access = None
 
     def checkpoint(self):
@@ -75,81 +70,18 @@ class NativeReplyProcess:
         self.checkpoint()
         return True
 
-    def _record_process(self, phase, **fields):
-        self.runtime.journal.record(
-            self.stream_id,
-            {
-                "kind": "process",
-                "unit": self.unit.name,
-                "phase": phase,
-                **fields,
-            },
-        )
+    def unit_name(self, reservation):
+        return validate_unit(reservation) + ".service"
 
-    def execute(self):
-        try:
-            self._start()
-            return self.delivery.execute()
-        finally:
-            if not self.close():
-                self.store.stop(self.run_id, "interrupted")
-                raise ApiError(
-                    503, "needs_reconciliation", "原生投递或执行组停止尚未核对，占用继续保留。"
-                )
-
-    def _start(self):
-        run = self.checkpoint()
-        journal = self.runtime.journal
-        installed = journal.installation()
-        binding = journal.binding()
-        journal.bind(binding, self.worker.config, installed)
-        command = installed.command(workspace=binding.cwd)
-        environment = installed.environment(
-            journal.path.parent, self.worker.config, self.worker.credential
-        )
-        policy = OutputPolicy.for_runtime(
-            self.worker.config, self.worker.credential, journal.path.parent
-        )
-        self.unit = DirectUnit.from_reservation(
-            unit_name=validate_unit(run) + ".service",
-            created_at=run["created_at"],
-            deadline_at=run["deadline_at"],
-        )
-        if journal.outstanding():
-            raise ProtocolError("Previous native execution still needs reconciliation")
+    def open_stream(self):
         save_native_route(self.worker._base(self.run_id), self.runtime, self.owner, self.run_id)
-        self.stream_id = journal.open_stream(self.unit.name)
-        self.environment_file = journal.path.parent / (self.stream_id + ".env")
-        self._write_environment(environment)
-        while time.monotonic() < self.unit.next_cpu:
-            self.checkpoint()
-            time.sleep(0.02)
-        self.checkpoint()
-        self._record_process(
-            "launch_intent",
-            native_policy=self.runtime.native_policy.summary(),
-            reply_run_id=self.run_id,
-        )
-        if private_read(journal.path.parent / "config.toml") != self.worker.config.content:
-            raise ProtocolError("Native runtime configuration changed before launch")
-        process = self.unit.launch(command, environment_file=self.environment_file)
-        self.unit.wait_ready()
-        self.checkpoint()
-        self._record_process(
-            "ready",
-            invocation=self.unit.invocation,
-            main_pid=self.unit.main_pid,
-            group="/" + str(self.unit.group.relative_to(self.unit.cgroup_root)),
-            boot_id=boot_id(),
-        )
-        self.rpc = StdioRpc(
-            process,
-            deadline=self.unit.deadline,
-            record=journal.recorder(self.stream_id),
-            stop=self.unit.stop,
-            checkpoint=self.checkpoint,
-        )
-        self.delivery = NativeReplyDelivery(
+        return self.runtime.journal.open_stream(self.unit.name)
+
+    def launch_metadata(self):
+        return {"reply_run_id": self.run_id}
+
+    def make_delivery(self, output_policy):
+        return NativeReplyDelivery(
             self.runtime,
             self.owner,
             self.run_id,
@@ -158,55 +90,8 @@ class NativeReplyProcess:
             self.stream_id,
             lease=self.lease,
             authorize=self._authorize,
-            output_policy=policy,
+            output_policy=output_policy,
         )
 
-    def _write_environment(self, content):
-        descriptor = os.open(
-            self.environment_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600
-        )
-        self.environment_created = True
-        with os.fdopen(descriptor, "wb") as stream:
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-
-    def close(self):
-        if self.closed is not None:
-            return self.closed
-        confirmed = self.unit is None or not self.unit.launch_attempted
-        evidence = True
-        try:
-            if not confirmed:
-                confirmed = (
-                    self.rpc.close() is True if self.rpc is not None else self.unit.stop() is True
-                )
-                if self.rpc is None and self.unit.process is not None:
-                    for pipe in (
-                        self.unit.process.stdin,
-                        self.unit.process.stdout,
-                        self.unit.process.stderr,
-                    ):
-                        pipe.close()
-        except BaseException:
-            confirmed = False
-        try:
-            if self.delivery is not None:
-                self.delivery.stopped(confirmed)
-            if self.stream_id is not None:
-                self._record_process("stop_confirmed" if confirmed else "stop_unknown")
-        except BaseException:
-            evidence = False
-        try:
-            journal_closed = self.stream_id is None or self.runtime.journal.close_stream(
-                self.stream_id, stop=lambda: confirmed
-            )
-        except BaseException:
-            journal_closed = False
-        try:
-            if self.environment_created:
-                self.environment_file.unlink(missing_ok=True)
-        except OSError:
-            evidence = False
-        self.closed = confirmed and evidence and journal_closed
-        return self.closed
+    def unconfirmed_close(self):
+        self.store.stop(self.run_id, "interrupted")
