@@ -105,7 +105,7 @@ uv run --project backend --frozen milo-home export-openapi --out contracts/opena
 cd frontend && pnpm api:generate
 ```
 
-自主活动已接通政策、真实安排、独立账号资格、读取 API、原生单轮执行及有限自动消费者，**默认关闭，需分别明确政策和服务登记**。接口从实际路由导出；原生尝试的停止请求保存后返回 `202`，原执行组确认停止后同键核对返回 `200`。成果读取及没有原生执行证据的历史尝试停止仍返回 `503 autonomous_unavailable`，不虚构交付或停止事实。页面可按 [合成场景](examples/autonomous-activities.json) 开发完整状态，真实联调须区分各阶段已接通的能力。
+自主活动已接通政策、真实安排、独立账号资格、读取 API、原生单轮执行、有限自动消费者，以及私密回执、明确文件封存下载和内容动作，**默认关闭，需分别明确政策和服务登记**。接口从实际路由导出；原生尝试的停止请求保存后返回 `202`，原执行组确认停止后同键核对返回 `200`。没有原生执行证据的历史尝试，成果读取和停止仍返回 `503 autonomous_unavailable`，不虚构交付或停止事实。页面可按 [合成场景](examples/autonomous-activities.json) 开发完整状态；页面真实联调与第三来源同代恢复须另行验收，不把接口接通当成已经启用。
 
 - `/api/auth/me` 的可选 `activity_access` 独立于交办权限；缺失或 `null` 表示资格未知，不代表已授权或已拒绝。资格也不等于活动启用或公开能力。
 - 样例含固定 `observed_at`、HTTP 包和合成文件字节；预览时统一平移所有时间字段，分别按各观察的有效期降级。活动安排、一次尝试、结果及公开关联分别读取，局部失败不清空其他区块。
@@ -147,7 +147,11 @@ uv run --project backend --frozen milo-home --config /path/to/site.toml activity
 
 `profile` 和凭据文件也可由部署配置显式指定。不会初始化新主对话、更换模型或 cwd；沿原绑定使用 auto_review。一次机会最多发送一个原生 turn，内部工具步骤不增加受管理轮次；与回信、交办共同使用原预算、作息及互斥。管理员中断或活动账号的停止请求会尝试中断原 turn，并核对执行组实际停止。暂停后续安排不会中断当前尝试，也不会改变回信或交办接收。
 
-输出封存在私密数据库中，版本 1 的 [结果约定](contracts/autonomous-turn-result.schema.json) 与 [休息样例](examples/autonomous-turn-result.json) 包含简明回执、自选决定、目标完成与可空的下次时间。有效结果只应用一次，保存自选意图和明确的未来机会；休息且不设时间便安静结束。原活动后来被修改或政策改变时，迟到结果保留，旧安排不复活。成果 API、文件封存及发表仍由后续能力接通，不把选择意向当作已经公开。
+输出封存在私密数据库中，版本 2 的 [结果约定](contracts/autonomous-turn-result.schema.json) 与 [休息样例](examples/autonomous-turn-result.json) 包含简明回执、自选决定、目标完成、可空的下次时间、明确文件及有限内容动作；[原版本 1](contracts/autonomous-turn-result-v1.schema.json) 的原请求、编码及验证摘要仍可恢复。每次发送冻结版本，不拿新 schema 重验旧 turn。有效结果只应用一次，保存自选意图和明确的未来机会；休息且不设时间便安静结束。原活动后来被修改或政策改变时，迟到结果保留，旧安排不复活。
+
+文件放入原 cwd 下 `activities/<opportunity-id>/work` 和 `handoff` 两个目录，中间文件与交付分开。只封存结果 `files` 明确列出的单层文件名、文件 ID、字节数及 SHA-256，不扫描其他文件。复用 `work_attachments.root/max_bytes`，在 `activities/<attempt-id>` 下保存独立所有权的不可变副本，与 `tasks` 共同计入原容量；最多 16 份、单份 32 MiB、一轮 128 MiB，支持任意类型及单份／选择／全部 ZIP。未配置私密文件库时，输入会如实说明文件能力关闭。原件变化不改变封存版；文件失败不清空文字回执。
+
+内容动作只操作该活动明确创建的独立近况／作品副本，复用现有草稿、修订、发布与撤下。默认 `draft_only` 可以存草稿，公开需原政策明确授权种类和 `activity_output`；不自动提取私信或交办内容。每个动作固定 `action_id`、目标 `content_id`、条目 `expected_version` 与正文 `revision`：新草稿的预期版本为 `0`，发布／撤下只引用已保存修订及完整文件白名单，不夹带新正文。作品文件另存 `public_assets` 副本后才可能公开；私密和公开文件身份分开。内容变更与成功回执同事务保存，丢响应只核对／补关联，旧动作不复活已撤下内容；未核对的动作不启动新模型轮次。下一次输入只带同一活动实际保存的内容身份及版本，不能由旧对话猜成功。原生结果中的意向与 `/publications` 读取到的真实结果分别记录。
 
 发送、接受、终态或停止事实不明时，尝试保持 `needs_reconciliation` 和共同占用，不重发。显式恢复只核对原数据库、原主对话及原执行组，停止并补保存已经验证的原结果，不发送原生请求、不读取新凭据：
 
@@ -156,7 +160,7 @@ uv run --project backend --frozen milo-home --config /path/to/site.toml activity
   --attempt ATTEMPT_UUID --native-home /path/to/existing/native-home --confirm-stop
 ```
 
-确认进程停止不能推断遗失的接受或终态；缺少原证据时继续保留未知。若只因保存失败延迟恢复，按原完成和停止时刻记账，不把补保存时间算作超时或第二轮。恢复中的文件与第三来源同代备份仍须后续验收。
+确认进程停止不能推断遗失的接受或终态；缺少原证据时继续保留未知。若只因保存失败延迟恢复，按原完成和停止时刻记账，不把补保存时间算作超时或第二轮。文件恢复只补原来已验证的封存副本及索引，不重新采集变化后的工作区原件；内容恢复只处理原结果中的确切动作。包含第三来源、文件和内容关联的同代备份／独立恢复仍须单独验收。
 
 ### 有限自动活动入口
 
@@ -175,7 +179,7 @@ uv run --project backend --frozen milo-home --config /path/to/site.toml activity
 
 网页暂停／恢复只管后续安排；本机 `activity service disable` 关闭活动服务新领取，两者都不截断当前轮或关闭回信／交办。停止当前仍走真实停止链。服务故障会锁住后续活动；核对原尝试并用 `activity recover` 补存原结果后，再用 `activity service resume` 明确恢复。服务观察独立过期；重启或恢复到另一数据库身份不冒充已安排。
 
-部署生成器只有显式加 `--execution --activities` 才输出活动 service／timer 预览；保留共同资源及期限边界，不安装或启用。网页回执、文件及发表通道仍待后续接线，当前自动入口不代表整阶段已经上线。
+部署生成器只有显式加 `--execution --activities` 才输出活动 service／timer 预览；保留共同资源及期限边界，不安装或启用。活动接口、文件及发表通道已经接通；完整页面联调、同代恢复与实际部署启用仍分别核验。
 
 ### 前端检查与构建
 

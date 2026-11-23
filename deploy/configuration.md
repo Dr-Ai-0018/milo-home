@@ -35,7 +35,7 @@ uv run --project backend --frozen milo-home --config examples/deployment.toml se
 | `app.auth_attempts` | `MILO_AUTH_ATTEMPTS` | 正整数；10 |
 | `app.auth_window_seconds` | `MILO_AUTH_WINDOW_SECONDS` | 正整数；300 |
 | `app.body_limit` | `MILO_BODY_LIMIT` | 正整数字节；16384 |
-| `work_attachments.root` | `MILO_WORK_ATTACHMENT_ROOT` | 绝对目录；未配置，须与预算配齐 |
+| `work_attachments.root` | `MILO_WORK_ATTACHMENT_ROOT` | 交办／活动共用私密封存根；绝对目录，未配置，须与预算配齐 |
 | `work_attachments.max_bytes` | `MILO_WORK_ATTACHMENT_MAX_BYTES` | 正整数；未配置 |
 | `public_assets.root` | `MILO_PUBLIC_ASSET_ROOT` | 绝对目录；未配置，须与预算配齐 |
 | `public_assets.max_bytes` | `MILO_PUBLIC_ASSET_MAX_BYTES` | 正整数；未配置 |
