@@ -613,7 +613,7 @@ export interface paths {
         };
         /**
          * Overview
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         get: operations["overview_api_activities_overview_get"];
         put?: never;
@@ -633,7 +633,7 @@ export interface paths {
         };
         /**
          * Activities
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         get: operations["activities_api_activities_get"];
         put?: never;
@@ -655,7 +655,7 @@ export interface paths {
         put?: never;
         /**
          * Control
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         post: operations["control_api_activities_control_post"];
         delete?: never;
@@ -673,7 +673,7 @@ export interface paths {
         };
         /**
          * Activity
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         get: operations["activity_api_activities__activity_id__get"];
         put?: never;
@@ -693,7 +693,7 @@ export interface paths {
         };
         /**
          * Attempts
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         get: operations["attempts_api_activities__activity_id__attempts_get"];
         put?: never;
@@ -713,7 +713,7 @@ export interface paths {
         };
         /**
          * Attempt
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         get: operations["attempt_api_activity_attempts__attempt_id__get"];
         put?: never;
@@ -735,7 +735,7 @@ export interface paths {
         put?: never;
         /**
          * Stop
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         post: operations["stop_api_activity_attempts__attempt_id__stop_post"];
         delete?: never;
@@ -753,7 +753,7 @@ export interface paths {
         };
         /**
          * Receipt
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         get: operations["receipt_api_activity_attempts__attempt_id__receipt_get"];
         put?: never;
@@ -773,7 +773,7 @@ export interface paths {
         };
         /**
          * Files
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         get: operations["files_api_activity_attempts__attempt_id__files_get"];
         put?: never;
@@ -793,7 +793,7 @@ export interface paths {
         };
         /**
          * Download
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         get: operations["download_api_activity_attempts__attempt_id__files__file_id__download_get"];
         put?: never;
@@ -815,7 +815,7 @@ export interface paths {
         put?: never;
         /**
          * Archive
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         post: operations["archive_api_activity_attempts__attempt_id__files_archive_post"];
         delete?: never;
@@ -833,7 +833,7 @@ export interface paths {
         };
         /**
          * Publications
-         * @description Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.
+         * @description Requires independent activity access. Persistence reads, future-start control and native attempt stop are connected. Delivery returns 503 until its backend stage is connected; historical attempts without native execution evidence also return 503 for stop.
          */
         get: operations["publications_api_activity_attempts__attempt_id__publications_get"];
         put?: never;

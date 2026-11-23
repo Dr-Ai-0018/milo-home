@@ -21,6 +21,7 @@ CREATE TABLE autonomous_execution (
     terminal TEXT CHECK (terminal IN ('completed', 'failed', 'interrupted')),
     terminal_at INTEGER,
     stop_confirmed_at INTEGER,
+    validated_result_digest TEXT CHECK (length(validated_result_digest) = 64),
     CHECK ((terminal IS NULL) = (terminal_at IS NULL)),
     CHECK (request_id IS NULL OR authorized_at IS NOT NULL),
     CHECK (accepted_turn_id IS NULL OR request_id IS NOT NULL)
@@ -54,6 +55,7 @@ WHEN (OLD.authorized_at IS NOT NULL AND NEW.authorized_at IS NOT OLD.authorized_
     OR (OLD.terminal IS NOT NULL AND NEW.terminal IS NOT OLD.terminal)
     OR (OLD.terminal_at IS NOT NULL AND NEW.terminal_at IS NOT OLD.terminal_at)
     OR (OLD.stop_confirmed_at IS NOT NULL AND NEW.stop_confirmed_at IS NOT OLD.stop_confirmed_at)
+    OR (OLD.validated_result_digest IS NOT NULL AND NEW.validated_result_digest IS NOT OLD.validated_result_digest)
 BEGIN
     SELECT RAISE(ABORT, 'Activity execution facts cannot be replaced');
 END;

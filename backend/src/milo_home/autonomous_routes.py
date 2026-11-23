@@ -1,4 +1,4 @@
-"""Private activity reads and future-start control; execution/delivery connect separately."""
+"""Private activity reads, future-start control and durable current-attempt stops."""
 
 from typing import Annotated, NoReturn
 from uuid import UUID
@@ -27,8 +27,9 @@ from .routes import User
 
 NOTICE = (
     "Requires independent activity access. "
-    "Persistence reads and future-start control are connected. "
-    "Execution stop and delivery return 503 until their backend stages are connected."
+    "Persistence reads, future-start control and native attempt stop are connected. "
+    "Delivery returns 503 until its backend stage is connected; historical attempts "
+    "without native execution evidence also return 503 for stop."
 )
 router = APIRouter(prefix="/api", tags=["autonomous-activities"])
 Before = Annotated[int | None, Query(ge=1, le=2**63 - 1)]
@@ -93,10 +94,18 @@ def attempt(attempt_id: UUID, request: Request, user: User):
     description=NOTICE,
 )
 def stop(
-    attempt_id: UUID, body: AutonomousStopInput, request: Request, user: User, idempotency_key: Key
+    attempt_id: UUID,
+    body: AutonomousStopInput,
+    request: Request,
+    response: Response,
+    user: User,
+    idempotency_key: Key,
 ):
-    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
-    unavailable()
+    receipt = request.app.state.autonomous_execution.request_stop(
+        user["id"], str(attempt_id), body.expected_revision, str(idempotency_key)
+    )
+    response.status_code = 200 if receipt["state"] == "confirmed" else 202
+    return receipt
 
 
 @router.get(

@@ -40,6 +40,7 @@ def autonomous_execution_constraints_ok(connection):
         "UNION ALL SELECT 1 FROM autonomous_results r "
         "JOIN autonomous_execution e ON e.attempt_id=r.attempt_id "
         "WHERE e.terminal IS NOT 'completed' OR e.stop_confirmed_at IS NULL "
+        "OR e.validated_result_digest IS NOT r.result_digest "
         "OR e.terminal_at IS NOT r.completed_at LIMIT 1"
     ).fetchone()
     return invalid is None

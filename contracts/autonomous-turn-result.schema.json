@@ -1,0 +1,110 @@
+{
+  "$defs": {
+    "AutonomousIntention": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "summary",
+        "description"
+      ],
+      "title": "AutonomousIntention",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "receipt": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Receipt",
+      "type": "string"
+    },
+    "choice": {
+      "enum": [
+        "continue",
+        "defer",
+        "rest",
+        "finish",
+        "set_aside"
+      ],
+      "title": "Choice",
+      "type": "string"
+    },
+    "goal_completed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Goal Completed"
+    },
+    "next_check_at": {
+      "anyOf": [
+        {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next Check At"
+    },
+    "intention": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AutonomousIntention"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "version",
+    "receipt",
+    "choice",
+    "goal_completed",
+    "next_check_at",
+    "intention"
+  ],
+  "title": "AutonomousTurnResult",
+  "type": "object"
+}

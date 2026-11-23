@@ -7,6 +7,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .activity import ActivityService
 from .auth import AuthService
+from .autonomous_execution_store import AutonomousExecutionStore
 from .autonomous_policy import AutonomousPolicy
 from .autonomous_queries import AutonomousQueries
 from .autonomous_routes import router as autonomous_router
@@ -45,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         database.initialize()
         app.state.auth = AuthService(database, configuration)
         app.state.autonomous_policy = AutonomousPolicy(database)
+        app.state.autonomous_execution = AutonomousExecutionStore(database)
         app.state.autonomous_queries = AutonomousQueries(database)
         app.state.messages = MessageService(database)
         app.state.conversations = ConversationService(database)

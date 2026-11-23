@@ -39,10 +39,11 @@ def apply_command_defaults(args):
         "restore-entries",
         "show",
     }
+    activity_execution = command == "activity" and args.activity_action in {"run", "recover"}
     if command not in ACCOUNT_COMMANDS and not capture and not maintenance:
         return
     configuration = load_configuration()
-    if (command in RUN_COMMANDS or capture or maintenance) and (
+    if (command in RUN_COMMANDS or capture or maintenance or activity_execution) and (
         "app.database" not in configuration.sources
     ):
         raise ValueError("Private execution and observation require an explicit database")
@@ -61,7 +62,7 @@ def apply_command_defaults(args):
                 raise ValueError("An explicit workspace is required")
         if hasattr(args, "reply_directory"):
             fill("reply_directory", "execution.reply_directory")
-    if command in {"work", "reply-service"}:
+    if command in {"work", "reply-service"} or activity_execution:
         if hasattr(args, "credential_file"):
             fill("credential_file", "execution.credential_file")
         if hasattr(args, "profile"):

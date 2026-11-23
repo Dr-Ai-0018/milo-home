@@ -1,4 +1,4 @@
-"""Explicit local activity management. No command launches a model or installs a service."""
+"""Local activity management, with separately confirmed execution and recovery."""
 
 import argparse
 import json
@@ -23,7 +23,7 @@ def revision(value):
 
 
 def add_commands(commands):
-    group = commands.add_parser("activity", help="自主活动政策、独立资格和真实安排；不启动执行")
+    group = commands.add_parser("activity", help="自主活动政策、安排及显式单轮执行")
     actions = group.add_subparsers(dest="activity_action", required=True)
     access = actions.add_parser("access", help="独立授予或撤销活动账号资格，不改变交办权")
     grants = access.add_subparsers(dest="access_action", required=True)
@@ -61,6 +61,17 @@ def add_commands(commands):
             action.add_argument("--policy-revision", type=revision, required=True)
             action.add_argument("--activity-id", type=UUID)
             action.add_argument("--activity-revision", type=revision)
+    run = actions.add_parser("run", help="沿原主对话显式执行一个已保存机会，可能产生费用")
+    run.add_argument("--opportunity", type=UUID, required=True)
+    run.add_argument("--native-home", type=Path, required=True)
+    run.add_argument("--profile", type=Path)
+    run.add_argument("--credential-file", type=Path)
+    run.add_argument("--timeout", type=int, default=3600, help="1–3600秒，准备和执行共用")
+    run.add_argument("--execute", action="store_true", required=True)
+    recovery = actions.add_parser("recover", help="只停止核对原执行并补保存，不发送原生请求")
+    recovery.add_argument("--attempt", type=UUID, required=True)
+    recovery.add_argument("--native-home", type=Path, required=True)
+    recovery.add_argument("--confirm-stop", action="store_true", required=True)
 
 
 def local_show(database, args):
@@ -90,6 +101,14 @@ def handle(database, args):
     with database.connect() as connection:
         if connection.execute("PRAGMA user_version").fetchone()[0] != CURRENT_SCHEMA_VERSION:
             raise ValueError("Activity management requires the current schema; it does not migrate")
+    if args.activity_action in {"run", "recover"}:
+        from .autonomous_execution_cli import execute
+
+        result = execute(database, args)
+        print(json.dumps(result, ensure_ascii=False))
+        if result["outcome"] in {"failed", "timed_out", "needs_reconciliation"}:
+            raise SystemExit(1)
+        return
     policy, sources = AutonomousPolicy(database), AutonomousSources(database)
     action = args.activity_action
     if action == "access":

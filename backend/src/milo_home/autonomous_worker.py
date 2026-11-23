@@ -1,0 +1,103 @@
+"""Explicit one-opportunity native execution; no timer, hidden retries or publication."""
+
+import sqlite3
+
+from .autonomous_admission import AutonomousAdmission
+from .autonomous_execution_store import AutonomousExecutionStore
+from .autonomous_process import AutonomousProcess
+from .autonomous_protocol import protocol_proof, seal_result
+from .codex_execution_policy import NativeExecutionPolicy
+from .codex_rpc import DeliveryUnknown, ProtocolError, RequestRejected
+from .errors import ApiError
+from .execution_lock import execution_lock
+
+
+class AutonomousWorker:
+    def __init__(self, runtime, config, credential, *, stop_requested=lambda: False):
+        self.runtime = runtime
+        self.config = config
+        self.credential = credential
+        self.stop_requested = stop_requested
+        self.admission = AutonomousAdmission(runtime)
+        self.store = AutonomousExecutionStore(runtime.database, runtime.clock)
+
+    def _prepare(self):
+        runtime = self.runtime
+        if (
+            runtime.native_policy is None
+            or runtime.execution_policy is not NativeExecutionPolicy.AUTO_REVIEW
+        ):
+            raise ValueError("Activities require the existing native auto-review main")
+        runtime.verify_execution_rules()
+        journal = runtime.journal
+        installed = journal.installation()
+        journal.bind(journal.binding(), self.config, installed)
+        installed.command(workspace=journal.binding().cwd)
+        installed.environment(journal.path.parent, self.config, self.credential)
+        if self.stop_requested():
+            raise ApiError(409, "activity_stop_requested", "这次活动启动已取消。")
+
+    def run(self, opportunity_id, seconds=3600):
+        with execution_lock(self.runtime.database) as lease:
+            self._prepare()
+            attempt = self.admission.reserve(opportunity_id, seconds, lease=lease)
+            live = AutonomousProcess(self, attempt, lease=lease)
+            invalid_result = False
+            try:
+                live.execute()
+            except KeyboardInterrupt:
+                self.store.request_internal_stop(attempt["id"])
+            except ApiError as error:
+                if error.code not in {"activity_stop_requested", "activity_not_active"}:
+                    self.store.mark_unknown(attempt["id"])
+                    raise
+            except ValueError:
+                invalid_result = True
+            except (ProtocolError, DeliveryUnknown, RequestRejected):
+                pass  # The original journal, not the exception class, decides delivery knowledge.
+            except (OSError, sqlite3.Error):
+                self.store.mark_unknown(attempt["id"])
+                raise ApiError(
+                    503, "needs_reconciliation", "原活动结果或执行证据待核对，不会重发。"
+                ) from None
+            return self._settle(live, lease, invalid_result=invalid_result)
+
+    def _settle(self, live, lease, *, invalid_result):
+        row = self.store.get(live.attempt["id"])
+        if live.closed is not True:
+            self.store.mark_unknown(row["id"])
+            raise ApiError(503, "needs_reconciliation", "原活动停止尚未核对，占用继续保留。")
+        if row["request_id"] is None:
+            outcome = self.store.settle(
+                row["id"], delivery_known=True, outcome="failed", failure_reason=live.failure_code
+            )
+            return self.report(row["id"], outcome)
+        try:
+            _, terminal, _ = protocol_proof(self.runtime, row)
+            if terminal == "completed" and not invalid_result:
+                seal_result(self.runtime, self.store, row["id"], lease=lease)
+            outcome = {"completed": "completed", "failed": "failed", "interrupted": "cancelled"}[
+                terminal
+            ]
+            failure = "interrupted" if terminal == "interrupted" else None
+            if invalid_result:
+                outcome, failure = "failed", "invalid_result"
+            elif terminal == "failed":
+                failure = "execution_failed"
+            outcome = self.store.settle(
+                row["id"], delivery_known=True, outcome=outcome, failure_reason=failure
+            )
+            return self.report(row["id"], outcome)
+        except (OSError, sqlite3.Error, ProtocolError):
+            self.store.mark_unknown(row["id"])
+            raise ApiError(
+                503, "needs_reconciliation", "原活动结果已保留，等待只核对或补保存，不会重跑。"
+            ) from None
+
+    def report(self, attempt_id, outcome):
+        row = self.store.get(attempt_id)
+        return {
+            "attempt_id": attempt_id,
+            "outcome": outcome,
+            "turns": int(row["authorized_at"] is not None),
+        }

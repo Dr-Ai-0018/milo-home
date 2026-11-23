@@ -53,7 +53,8 @@ def execution_row(connection, identity):
     row = connection.execute(
         "SELECT a.*,e.binding_id,e.fingerprint,e.native_policy_digest,e.native_thread_id,"
         "e.stream_id,e.unit_name,e.input_id,e.input_text,e.input_digest,e.authorized_at,"
-        "e.request_id,e.accepted_turn_id,e.terminal,e.terminal_at,e.stop_confirmed_at "
+        "e.request_id,e.accepted_turn_id,e.terminal,e.terminal_at,e.stop_confirmed_at,"
+        "e.validated_result_digest "
         "FROM autonomous_attempts a JOIN autonomous_execution e ON e.attempt_id=a.id WHERE a.id=?",
         (identity,),
     ).fetchone()
