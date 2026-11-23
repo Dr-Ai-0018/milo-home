@@ -1,5 +1,89 @@
 {
   "$defs": {
+    "AutonomousContentAction": {
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "format": "uuid",
+          "title": "Action Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "note",
+            "work"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "draft",
+            "publish",
+            "withdraw"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "content_id": {
+          "format": "uuid",
+          "title": "Content Id",
+          "type": "string"
+        },
+        "expected_version": {
+          "minimum": 0,
+          "title": "Expected Version",
+          "type": "integer"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicNoteInput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "work": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicWorkInput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "file_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "File Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "action_id",
+        "kind",
+        "operation",
+        "content_id",
+        "expected_version",
+        "revision",
+        "note",
+        "work",
+        "file_ids"
+      ],
+      "title": "AutonomousContentAction",
+      "type": "object"
+    },
     "AutonomousIntention": {
       "additionalProperties": false,
       "properties": {
@@ -35,13 +119,262 @@
       ],
       "title": "AutonomousIntention",
       "type": "object"
+    },
+    "AutonomousResultFile": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "filename": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Filename",
+          "type": "string"
+        },
+        "size_bytes": {
+          "maximum": 33554432,
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "filename",
+        "size_bytes",
+        "sha256"
+      ],
+      "title": "AutonomousResultFile",
+      "type": "object"
+    },
+    "PublicNoteInput": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "body": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Body",
+          "type": "string"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        },
+        "content_date": {
+          "format": "date",
+          "title": "Content Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "summary",
+        "body",
+        "content_date"
+      ],
+      "title": "PublicNoteInput",
+      "type": "object"
+    },
+    "PublicWorkCoverInput": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "format": "uuid",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "alt": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Alt",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 16000000,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "maximum": 16000000,
+          "title": "Height",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asset_id",
+        "alt",
+        "width",
+        "height"
+      ],
+      "title": "PublicWorkCoverInput",
+      "type": "object"
+    },
+    "PublicWorkInput": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "body": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Body",
+          "type": "string"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        },
+        "version_label": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version Label"
+        },
+        "content_date": {
+          "format": "date",
+          "title": "Content Date",
+          "type": "string"
+        },
+        "credits": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Credits"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/PublicWorkLink"
+          },
+          "maxItems": 4,
+          "title": "Links",
+          "type": "array"
+        },
+        "files": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Files",
+          "type": "array"
+        },
+        "cover": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicWorkCoverInput"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "title",
+        "summary",
+        "body",
+        "content_date"
+      ],
+      "title": "PublicWorkInput",
+      "type": "object"
+    },
+    "PublicWorkLink": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2048,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "url"
+      ],
+      "title": "PublicWorkLink",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
     "version": {
-      "maximum": 1,
-      "minimum": 1,
+      "maximum": 2,
+      "minimum": 2,
       "title": "Version",
       "type": "integer"
     },
@@ -95,6 +428,22 @@
           "type": "null"
         }
       ]
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/AutonomousResultFile"
+      },
+      "maxItems": 16,
+      "title": "Files",
+      "type": "array"
+    },
+    "actions": {
+      "items": {
+        "$ref": "#/$defs/AutonomousContentAction"
+      },
+      "maxItems": 16,
+      "title": "Actions",
+      "type": "array"
     }
   },
   "required": [
@@ -103,8 +452,10 @@
     "choice",
     "goal_completed",
     "next_check_at",
-    "intention"
+    "intention",
+    "files",
+    "actions"
   ],
-  "title": "AutonomousTurnResult",
+  "title": "AutonomousTurnResultV2",
   "type": "object"
 }

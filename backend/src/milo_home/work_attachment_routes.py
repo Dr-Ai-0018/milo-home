@@ -1,13 +1,17 @@
 from tempfile import TemporaryFile
-from threading import BoundedSemaphore
-from urllib.parse import quote
 from uuid import UUID
 from zipfile import ZIP_STORED, ZipFile
 
 from fastapi import APIRouter, Request, Response
-from starlette.responses import StreamingResponse
 
 from .errors import ApiError
+from .private_downloads import (
+    DOWNLOAD_SLOTS,
+    _download_headers,
+    _DownloadStream,
+    _release_archive,
+    _SingleDownload,
+)
 from .routes import User
 from .work_access import require_task
 from .work_attachment_batches import (
@@ -20,15 +24,6 @@ from .work_attachment_batches import (
 from .work_models import WorkAttachmentArchive, WorkAttachmentList
 
 router = APIRouter(prefix="/api/work-tasks/{task_id}/attachments")
-DOWNLOAD_SLOTS = BoundedSemaphore(2)
-CHUNK = 256 * 1024
-
-
-def _download_headers(filename, size=None):
-    headers = {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename, safe="")}
-    if size is not None:
-        headers["Content-Length"] = str(size)
-    return headers
 
 
 def _context(request, owner, task_id):
@@ -44,35 +39,6 @@ def _reserve(store):
         raise ApiError(409, "work_attachment_unavailable", "附件下载尚未开放。")
     if not DOWNLOAD_SLOTS.acquire(blocking=False):
         raise ApiError(503, "work_attachment_busy", "附件下载繁忙，请稍后再试。")
-
-
-def _chunks(file):
-    while block := file.read(CHUNK):
-        yield block
-
-
-class _DownloadStream(StreamingResponse):
-    def __init__(self, file, size):
-        self.file = file
-        super().__init__(
-            _chunks(file),
-            media_type="application/zip",
-            headers=_download_headers("attachments.zip", size),
-        )
-
-    async def __call__(self, scope, receive, send):
-        try:
-            await super().__call__(scope, receive, send)
-        finally:
-            _release_archive(self.file)
-
-
-class _SingleDownload(Response):
-    async def __call__(self, scope, receive, send):
-        try:
-            await super().__call__(scope, receive, send)
-        finally:
-            DOWNLOAD_SLOTS.release()
 
 
 @router.get("", response_model=WorkAttachmentList)
@@ -139,11 +105,3 @@ def archive(task_id: UUID, body: WorkAttachmentArchive, request: Request, user: 
     except BaseException:
         _release_archive(output)
         raise
-
-
-def _release_archive(file):
-    try:
-        if file is not None:
-            file.close()
-    finally:
-        DOWNLOAD_SLOTS.release()

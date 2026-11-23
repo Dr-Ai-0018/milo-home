@@ -1,8 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "receipt": "今天先歇一会，暂时不安排下一次。",
   "choice": "rest",
   "goal_completed": false,
   "next_check_at": null,
-  "intention": null
+  "intention": null,
+  "files": [],
+  "actions": []
 }

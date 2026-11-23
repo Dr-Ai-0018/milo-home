@@ -7,17 +7,30 @@ from .autonomous_worker import AutonomousWorker
 from .codex_config import NewawzConfig
 from .codex_journal import PrivateJournal
 from .codex_rpc import ProtocolError
+from .config import WorkAttachmentSettings
 from .scheduler_cli import StopRequest, stop_signals
+from .work_attachment_store import AttachmentStore
 from .work_credentials import load_credential
 from .work_runtime import WorkRuntime, configured_native_runtime
 
 
 def execute(database, args):
+    settings = WorkAttachmentSettings.from_env()
+    store = (
+        AttachmentStore(
+            settings.root,
+            max_bytes=settings.max_bytes,
+            owner=getattr(database, "uid", None),
+            namespace="activities",
+        )
+        if settings
+        else None
+    )
     if args.activity_action == "recover":
         if not args.confirm_stop:
             raise ValueError("Recovery requires explicit original-family stop confirmation")
         journal = PrivateJournal(args.native_home, initialize=False)
-        return recover_activity(WorkRuntime(database, journal), str(args.attempt))
+        return recover_activity(WorkRuntime(database, journal), str(args.attempt), file_store=store)
     if not args.execute or not 1 <= args.timeout <= 3600:
         raise ValueError("Activity requires explicit execution and a 1–3600 second timeout")
     try:
@@ -32,8 +45,10 @@ def execute(database, args):
     stop = StopRequest()
     with stop_signals(stop):
         if args.activity_action == "take-next":
-            return take_next(runtime, config, args.credential_file, args.timeout, stop)
+            return take_next(
+                runtime, config, args.credential_file, args.timeout, stop, file_store=store
+            )
         credential = load_credential(config, args.credential_file)
-        return AutonomousWorker(runtime, config, credential, stop_requested=stop.is_set).run(
-            str(args.opportunity), args.timeout
-        )
+        return AutonomousWorker(
+            runtime, config, credential, stop_requested=stop.is_set, file_store=store
+        ).run(str(args.opportunity), args.timeout)

@@ -116,13 +116,27 @@ def _write(task, name, data, owner):
         os.unlink(temp, dir_fd=task)
 
 
+def _total_used(root, owner):
+    total = 0
+    for namespace in ("tasks", "activities"):
+        try:
+            with _subdirectory(root, namespace, create=False, owner=owner) as directory:
+                total += _used(directory, owner)
+        except FileNotFoundError:
+            continue
+    return total
+
+
 class AttachmentStore:
-    def __init__(self, root, *, max_bytes, owner=None):
+    def __init__(self, root, *, max_bytes, owner=None, namespace="tasks"):
         if type(max_bytes) is not int or max_bytes <= 0:
             raise ValueError("Attachment capacity must be a positive byte count")
         self.root = root
         self.max_bytes = max_bytes
         self.owner = os.geteuid() if owner is None else owner
+        if namespace not in {"tasks", "activities"}:
+            raise ValueError("Unknown private attachment ownership")
+        self.namespace = namespace
 
     def check_workspace(self, workspace):
         store_path = self.root.resolve()
@@ -138,11 +152,11 @@ class AttachmentStore:
                 raise ValueError("Attachment root must belong to the service account")
             if create:
                 flock(root, LOCK_EX)
-            with _subdirectory(root, "tasks", create=create, owner=self.owner) as tasks:
+            with _subdirectory(root, self.namespace, create=create, owner=self.owner) as tasks:
                 with _subdirectory(
                     tasks, str(UUID(task_id)), create=create, owner=self.owner
                 ) as task:
-                    yield tasks, task
+                    yield root, task
         finally:
             os.close(root)
 
@@ -153,9 +167,9 @@ class AttachmentStore:
             )
 
     def seal(self, task_id, items):
-        with self._task(task_id, create=True) as (tasks, task):
+        with self._task(task_id, create=True) as (root, task):
             _remove_pending(task)
-            remaining = self.max_bytes - _used(tasks, self.owner)
+            remaining = self.max_bytes - _total_used(root, self.owner)
             stored = []
             created = []
             try:
@@ -174,6 +188,8 @@ class AttachmentStore:
             return stored
 
     def _seal_one(self, task, name, item, data, remaining):
+        if len(data) != item["size_bytes"] or hashlib.sha256(data).hexdigest() != item["sha256"]:
+            raise ValueError("Attachment bytes differ from the selected snapshot")
         try:
             _read(task, name, item["size_bytes"], item["sha256"], self.owner)
             return False

@@ -4,6 +4,7 @@ import sqlite3
 
 from .autonomous_choices import AutonomousChoices
 from .autonomous_execution_store import TERMINAL, AutonomousExecutionStore
+from .autonomous_files import seal_files
 from .autonomous_protocol import protocol_proof, seal_result
 from .codex_rpc import ProtocolError
 from .execution_lock import execution_lock
@@ -11,13 +12,14 @@ from .run_transport import unit_empty
 from .work_stop import recorded_identity, stop_family
 
 
-def recover_activity(runtime, attempt_id):
+def recover_activity(runtime, attempt_id, *, file_store=None):
     store = AutonomousExecutionStore(runtime.database, runtime.clock)
     with execution_lock(runtime.database) as lease:
         original_database = runtime._identity(lease)
         row = store.get(attempt_id)
         if row["state"] in TERMINAL:
             if row["state"] == "completed":
+                seal_files(runtime, attempt_id, file_store, lease=lease)
                 AutonomousChoices(runtime.database, runtime.clock).apply(attempt_id)
             return {
                 "attempt_id": attempt_id,
@@ -83,6 +85,7 @@ def recover_activity(runtime, attempt_id):
                 _, terminal, _ = protocol_proof(runtime, current)
                 if terminal == "completed":
                     seal_result(runtime, store, attempt_id, lease=lease)
+                    seal_files(runtime, attempt_id, file_store, lease=lease)
                 outcome = store.settle(
                     attempt_id,
                     delivery_known=True,

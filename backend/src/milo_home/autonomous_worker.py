@@ -5,22 +5,27 @@ import sqlite3
 from .autonomous_admission import AutonomousAdmission
 from .autonomous_choices import AutonomousChoices
 from .autonomous_execution_store import AutonomousExecutionStore
+from .autonomous_files import seal_files
 from .autonomous_process import AutonomousProcess
 from .autonomous_protocol import protocol_proof, seal_result
 from .codex_execution_policy import NativeExecutionPolicy
 from .codex_rpc import DeliveryUnknown, ProtocolError, RequestRejected
 from .errors import ApiError
 from .execution_lock import execution_lock
+from .work_attachment_source import prepare_owned_directories
 
 
 class AutonomousWorker:
-    def __init__(self, runtime, config, credential, *, stop_requested=lambda: False):
+    def __init__(
+        self, runtime, config, credential, *, stop_requested=lambda: False, file_store=None
+    ):
         self.runtime = runtime
         self.config = config
         self.credential = credential
         self.stop_requested = stop_requested
         self.admission = AutonomousAdmission(runtime)
         self.store = AutonomousExecutionStore(runtime.database, runtime.clock)
+        self.file_store = file_store
 
     def _prepare(self):
         runtime = self.runtime
@@ -51,6 +56,11 @@ class AutonomousWorker:
         live = AutonomousProcess(self, attempt, lease=lease)
         invalid_result = False
         try:
+            if self.file_store is not None:
+                self.file_store.check_workspace(self.runtime.journal.binding().cwd)
+            prepare_owned_directories(
+                self.runtime.journal.binding().cwd, "activities", opportunity_id
+            )
             live.execute()
         except KeyboardInterrupt:
             self.store.request_internal_stop(attempt["id"])
@@ -83,6 +93,17 @@ class AutonomousWorker:
             _, terminal, _ = protocol_proof(self.runtime, row)
             if terminal == "completed" and not invalid_result:
                 seal_result(self.runtime, self.store, row["id"], lease=lease)
+                try:
+                    seal_files(
+                        self.runtime,
+                        row["id"],
+                        self.file_store,
+                        lease=lease,
+                        output_policy=live.delivery.output_policy,
+                    )
+                except (OSError, ValueError, sqlite3.Error):
+                    # Execution is known; file failure must not erase its private receipt.
+                    pass
             outcome = {"completed": "completed", "failed": "failed", "interrupted": "cancelled"}[
                 terminal
             ]

@@ -3,7 +3,7 @@
 import hashlib
 
 from .autonomous_admission import opportunity_row
-from .autonomous_turn_result import AUTONOMOUS_OUTPUT_SCHEMA, AutonomousTurnResult
+from .autonomous_turn_result import parse_result, result_schema
 from .codex_execution_policy import NativeExecutionPolicy
 from .codex_rpc import ProtocolError
 from .work_output import _items
@@ -61,7 +61,7 @@ def protocol_proof(runtime, attempt, *, closed=True):
         or params.get("threadId") != attempt["native_thread_id"]
         or params.get("clientUserMessageId") != attempt["input_id"]
         or params.get("input") != [{"type": "text", "text": attempt["input_text"]}]
-        or params.get("outputSchema") != AUTONOMOUS_OUTPUT_SCHEMA
+        or params.get("outputSchema") != result_schema(attempt["result_version"])
         or hashlib.sha256(attempt["input_text"].encode()).hexdigest() != attempt["input_digest"]
     ):
         raise ProtocolError("Native activity request differs from its frozen source")
@@ -169,7 +169,7 @@ def final_result(runtime, attempt, *, closed=True, output_policy=None):
         or len(finals[0].encode()) > 128 * 1024
     ):
         raise ValueError("Activity requires one bounded unambiguous final JSON result")
-    result = AutonomousTurnResult.model_validate_json(finals[0])
+    result = parse_result(finals[0], version=attempt["result_version"])
     with runtime.database.snapshot() as connection:
         opportunity = opportunity_row(connection, attempt["opportunity_id"])
         result.require_scope(opportunity, completed_at)
@@ -178,6 +178,8 @@ def final_result(runtime, attempt, *, closed=True, output_policy=None):
         texts.extend(
             (result.intention.title, result.intention.summary, result.intention.description)
         )
+    # Include independent content copies, filenames and links in the same secret boundary.
+    texts.append(result.model_dump_json())
     if output_policy is not None and not all(output_policy.permits(text) for text in texts):
         raise ValueError("Activity result contains protected runtime details")
     digest = hashlib.sha256(result.model_dump_json().encode()).hexdigest()

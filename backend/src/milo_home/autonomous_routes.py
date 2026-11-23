@@ -11,6 +11,8 @@ from .autonomous_delivery_models import (
     AutonomousPublicationPage,
     AutonomousReceiptView,
 )
+from .autonomous_file_routes import download_response
+from .autonomous_files import read_files
 from .autonomous_models import (
     AutonomousActivityDetail,
     AutonomousActivityPage,
@@ -122,8 +124,7 @@ def receipt(attempt_id: UUID, request: Request, user: User):
     "/activity-attempts/{attempt_id}/files", response_model=AutonomousFilePage, description=NOTICE
 )
 def files(attempt_id: UUID, request: Request, user: User):
-    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
-    unavailable()
+    return read_files(request.app.state.database, user["id"], str(attempt_id))
 
 
 @router.get(
@@ -144,8 +145,7 @@ def files(attempt_id: UUID, request: Request, user: User):
     description=NOTICE,
 )
 def download(attempt_id: UUID, file_id: UUID, request: Request, user: User):
-    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
-    unavailable()
+    return download_response(request, user["id"], str(attempt_id), [str(file_id)], archive=False)
 
 
 @router.post(
@@ -166,8 +166,8 @@ def download(attempt_id: UUID, file_id: UUID, request: Request, user: User):
     description=NOTICE,
 )
 def archive(attempt_id: UUID, body: AutonomousArchiveInput, request: Request, user: User):
-    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
-    unavailable()
+    selected = list(map(str, body.file_ids)) if body.file_ids is not None else None
+    return download_response(request, user["id"], str(attempt_id), selected, archive=True)
 
 
 @router.get(

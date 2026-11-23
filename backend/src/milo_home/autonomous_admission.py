@@ -10,6 +10,7 @@ from .codex_rpc import ProtocolError
 from .errors import ApiError
 from .execution_budget import held_budget_allows, reserve_budget
 from .execution_control import execution_busy, working
+from .work_attachment_source import owned_directories
 
 AUTHORIZATION = ("enabled", "purpose", "workspace_id", "workspace_revision", "publication")
 
@@ -55,7 +56,7 @@ def execution_row(connection, identity):
         "SELECT a.*,e.binding_id,e.fingerprint,e.native_policy_digest,e.native_thread_id,"
         "e.stream_id,e.unit_name,e.input_id,e.input_text,e.input_digest,e.authorized_at,"
         "e.request_id,e.accepted_turn_id,e.terminal,e.terminal_at,e.stop_confirmed_at,"
-        "e.validated_result_digest,e.service_revision "
+        "e.validated_result_digest,e.service_revision,e.result_version "
         "FROM autonomous_attempts a JOIN autonomous_execution e ON e.attempt_id=a.id WHERE a.id=?",
         (identity,),
     ).fetchone()
@@ -142,8 +143,9 @@ class AutonomousAdmission:
             connection.execute(
                 "INSERT INTO autonomous_execution "
                 "(attempt_id,binding_id,fingerprint,native_policy_digest,native_thread_id,stream_id,"
-                "unit_name,input_id,input_text,input_digest,created_at,service_revision) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                "unit_name,input_id,input_text,input_digest,created_at,"
+                "service_revision,result_version) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,2)",
                 (
                     attempt_id,
                     linked.binding_id,
@@ -167,7 +169,7 @@ class AutonomousAdmission:
     def _input(opportunity, policy, activity, attempt_id, deadline):
         context = {
             "kind": "autonomous_activity",
-            "version": 1,
+            "version": 2,
             "attempt_id": attempt_id,
             "opportunity": {
                 key: opportunity[key]
@@ -182,6 +184,8 @@ class AutonomousAdmission:
             },
             "purpose": policy["purpose"],
             "deadline_at": deadline,
+            "directories": owned_directories("activities", opportunity["id"]),
+            "publication": json.loads(policy["publication"]),
             "activity": {
                 key: activity[key] for key in ("id", "revision", "title", "summary", "description")
             }
@@ -193,7 +197,11 @@ class AutonomousAdmission:
             "在授权范围内自行选择做一点事情、继续已有想法、暂缓、搁置或休息；没有产出也正常。\n"
             "本轮只允许一次turn，保留原cwd，不代改回信或交办安排，不自行扩大权限。\n"
             "交回一份简明JSON结果；下一次时间可留空，明确填写时须晚于本轮结束。\n"
-            "本入口尚未接文件封存或内容发表，不要把保存意向说成已经对外发布。\n"
+            "工作及交付目录见directories（相对原cwd），中间文件放work；仅明确选择handoff内的文件，"
+            "给出文件id、单层文件名、确切字节数和SHA-256，不扫描其他目录。没有交付则files为空。\n"
+            "内容动作只用独立公开副本；草稿、发表和撤下各给确切action_id、目标及预期版本，"
+            "遵循publication授权，不提取私人往来。没有动作则actions为空。"
+            "保存意向不等于动作已成功，执行后从实际关联核对。\n"
             + json.dumps(context, ensure_ascii=False, sort_keys=True)
         )
 

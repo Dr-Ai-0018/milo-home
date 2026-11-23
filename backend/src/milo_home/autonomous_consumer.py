@@ -35,7 +35,7 @@ NORMAL_BLOCKS = {
 }
 
 
-def take_next(runtime, config, credential_file, seconds, stop):
+def take_next(runtime, config, credential_file, seconds, stop, *, file_store=None):
     if type(seconds) is not int or not 1 <= seconds <= 3600:
         raise ValueError("Activity timeout must be 1–3600 seconds")
     services = AutonomousServices(runtime.database, runtime.clock)
@@ -80,7 +80,9 @@ def take_next(runtime, config, credential_file, seconds, stop):
                     next_observation[0] = time.monotonic() + 15
                 return stop.is_set()
 
-            worker = AutonomousWorker(runtime, config, credential, stop_requested=stop_requested)
+            worker = AutonomousWorker(
+                runtime, config, credential, stop_requested=stop_requested, file_store=file_store
+            )
             report = worker.run_locked(
                 choice["key"], seconds, lease=lease, service_revision=entry["revision"]
             )

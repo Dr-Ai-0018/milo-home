@@ -3,7 +3,7 @@
 import hashlib
 
 from .autonomous_protocol import final_result, scope
-from .autonomous_turn_result import AUTONOMOUS_OUTPUT_SCHEMA
+from .autonomous_turn_result import result_schema
 from .codex_app_server import MainConversation
 from .codex_rpc import ProtocolError
 
@@ -51,7 +51,7 @@ class AutonomousDelivery:
                     or params.get("threadId") != self.attempt["native_thread_id"]
                     or params.get("clientUserMessageId") != self.attempt["input_id"]
                     or params.get("input") != [{"type": "text", "text": self.attempt["input_text"]}]
-                    or params.get("outputSchema") != AUTONOMOUS_OUTPUT_SCHEMA
+                    or params.get("outputSchema") != result_schema(self.attempt["result_version"])
                 ):
                     raise ProtocolError("Activity send differs from the frozen original input")
                 self.store.fact(self.attempt["id"], request_id=request["id"])
@@ -94,7 +94,7 @@ class AutonomousDelivery:
         self.conversation.start(
             self.attempt["input_text"],
             input_id=self.attempt["input_id"],
-            output_schema=AUTONOMOUS_OUTPUT_SCHEMA,
+            output_schema=result_schema(self.attempt["result_version"]),
         )
         self.conversation.wait()
         result = final_result(

@@ -16,7 +16,7 @@ from milo_home.autonomous_choices import AutonomousChoices
 from milo_home.autonomous_inputs import AutonomousActivityInput, AutonomousPolicyInput
 from milo_home.autonomous_models import AutonomousControlInput
 from milo_home.autonomous_sources import AutonomousSources
-from milo_home.autonomous_turn_result import AutonomousTurnResult
+from milo_home.autonomous_turn_result import parse_result
 from milo_home.execution_lock import execution_lock
 
 SAMPLE = Path(__file__).parents[2] / "examples/autonomous-turn-result.json"
@@ -39,7 +39,7 @@ def sealed(activity_case, request):
         attempt = admission.reserve(source, 60, lease=lease)
 
     def save(**changes):
-        result = AutonomousTurnResult.model_validate(json.loads(SAMPLE.read_text()) | changes)
+        result = parse_result(json.dumps(json.loads(SAMPLE.read_text()) | changes))
         encoded = result.model_dump_json()
         digest = hashlib.sha256(encoded.encode()).hexdigest()
         with runtime.database.connect(write=True) as connection:

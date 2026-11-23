@@ -76,6 +76,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.work_attachment_store = (
         AttachmentStore(attachments.root, max_bytes=attachments.max_bytes) if attachments else None
     )
+    app.state.autonomous_file_store = (
+        AttachmentStore(attachments.root, max_bytes=attachments.max_bytes, namespace="activities")
+        if attachments
+        else None
+    )
     assets = configuration.public_assets
     app.state.public_asset_store = (
         PublicAssetStore(assets.root, max_bytes=assets.max_bytes) if assets else None

@@ -4,7 +4,7 @@ import hashlib
 
 from .autonomous_admission import execution_row, opportunity_row
 from .autonomous_storage import require_access
-from .autonomous_turn_result import AutonomousTurnResult
+from .autonomous_turn_result import parse_result
 from .errors import ApiError
 
 
@@ -23,7 +23,7 @@ def sealed_result(connection, attempt_id):
         or execution["terminal"] != "completed"
     ):
         raise ValueError("Original activity result differs from its validation evidence")
-    result = AutonomousTurnResult.model_validate_json(row["result"])
+    result = parse_result(row["result"], version=execution["result_version"])
     result.require_scope(
         opportunity_row(connection, execution["opportunity_id"]), row["completed_at"]
     )

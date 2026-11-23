@@ -47,6 +47,7 @@ MIGRATIONS = (
     (36, "036_autonomous_sources.sql"),
     (37, "037_autonomous_execution.sql"),
     (38, "038_autonomous_scheduling.sql"),
+    (39, "039_autonomous_delivery.sql"),
 )
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1][0]
 RECORD_TABLES = (
@@ -140,6 +141,8 @@ RECORD_TABLES = (
     "autonomous_stops",
     "autonomous_applications",
     "autonomous_service",
+    "autonomous_file_batches",
+    "autonomous_files",
 )
 
 

@@ -7,7 +7,7 @@ from uuid import NAMESPACE_URL, uuid5
 from .autonomous_admission import opportunity_row, require_authorization
 from .autonomous_sources import AutonomousSources
 from .autonomous_storage import activity_row
-from .autonomous_turn_result import AutonomousTurnResult
+from .autonomous_turn_result import parse_result
 from .errors import ApiError
 
 
@@ -36,7 +36,7 @@ class AutonomousChoices:
                 raise ValueError("Original activity completion clock is ahead")
             if hashlib.sha256(row["result"].encode()).hexdigest() != row["result_digest"]:
                 raise ValueError("Original sealed activity result differs")
-            result = AutonomousTurnResult.model_validate_json(row["result"])
+            result = parse_result(row["result"])
             source = opportunity_row(connection, row["opportunity_id"])
             result.require_scope(source, row["completed_at"])
             policy = self._current_policy(connection, source)

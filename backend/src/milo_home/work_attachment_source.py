@@ -61,20 +61,32 @@ def _workspace(stack, root):
 
 
 def task_directories(task_id):
-    base = f"tasks/{UUID(task_id)}"
+    return owned_directories("tasks", task_id)
+
+
+def owned_directories(namespace, identity):
+    if namespace not in {"tasks", "activities"}:
+        raise ValueError("Unknown handoff ownership")
+    base = f"{namespace}/{UUID(identity)}"
     return {"work_path": f"{base}/work", "handoff_path": f"{base}/handoff"}
 
 
 def prepare_task_directories(root: Path, task_id: str):
+    prepare_owned_directories(root, "tasks", task_id)
+
+
+def prepare_owned_directories(root: Path, namespace: str, identity: str):
+    if namespace not in {"tasks", "activities"}:
+        raise ValueError("Unknown handoff ownership")
     with ExitStack() as stack:
         workspace = _workspace(stack, root)
         try:
-            os.mkdir("tasks", mode=0o700, dir_fd=workspace)
+            os.mkdir(namespace, mode=0o700, dir_fd=workspace)
         except FileExistsError:
             pass
-        tasks = os.open("tasks", DIRECTORY_FLAGS, dir_fd=workspace)
+        tasks = os.open(namespace, DIRECTORY_FLAGS, dir_fd=workspace)
         stack.callback(os.close, tasks)
-        name = str(UUID(task_id))
+        name = str(UUID(identity))
         os.mkdir(name, mode=0o700, dir_fd=tasks)
         task = os.open(name, DIRECTORY_FLAGS, dir_fd=tasks)
         stack.callback(os.close, task)

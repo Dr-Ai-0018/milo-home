@@ -10,6 +10,7 @@ from uuid import NAMESPACE_URL, uuid5
 scenario, output = sys.argv[1:]
 thread_id = None
 turn_id = None
+workspace = None
 
 
 def send(message):
@@ -30,6 +31,7 @@ for line in sys.stdin:
     result = {}
     if method == "thread/resume":
         params = request["params"]
+        workspace = Path(params["cwd"])
         thread_id = params["threadId"]
         result = {
             "thread": {"id": thread_id, "status": {"type": "idle"}},
@@ -55,14 +57,36 @@ for line in sys.stdin:
                 turnId=turn_id,
                 item={"type": "commandExecution", "id": "tool-" + str(number)},
             )
+        context = json.loads(request["params"]["input"][0]["text"].rsplit("\n", 1)[-1])
         result = {
-            "version": 1,
+            "version": context["version"],
             "receipt": "这一轮先歇一会。",
             "choice": "rest",
             "goal_completed": False,
             "next_check_at": None,
             "intention": None,
         }
+        if result["version"] == 2:
+            result.update(files=[], actions=[])
+        if scenario == "files":
+            import hashlib
+
+            handoff = workspace / context["directories"]["handoff_path"]
+            for name, data in (
+                ("小成果.bin", b"\x00\x01synthetic\xff"),
+                ("说明.txt", b"synthetic note\n"),
+            ):
+                (handoff / name).write_bytes(data)
+                result["files"].append(
+                    {
+                        "id": str(uuid5(NAMESPACE_URL, context["attempt_id"] + name)),
+                        "filename": name,
+                        "size_bytes": len(data),
+                        "sha256": hashlib.sha256(data).hexdigest(),
+                    }
+                )
+            # Not selected: must never be swept into the index or an archive.
+            (handoff / "unselected.txt").write_text("not selected")
         if scenario == "choose":
             context = json.loads(request["params"]["input"][0]["text"].rsplit("\n", 1)[-1])
             result.update(
