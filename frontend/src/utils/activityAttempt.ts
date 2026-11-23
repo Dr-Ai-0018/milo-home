@@ -218,3 +218,40 @@ export function describePublication(pub: AutonomousPublication): {
       }
   }
 }
+
+/**
+ * 同一轮尝试里若同时包含 draft + publish（或再加 withdraw），
+ * 后端会按动作返回多条指向同一 (kind, content_id, revision, state) 的记录。
+ * 折叠完全相同的已落盘修订，避免页面并排出现重复的“已公开/已撤下”条目；
+ * 不同修订（如第 1 版已公开 + 第 2 版新草稿）及 failed / needs_reconciliation 始终完整保留。
+ */
+export function collapseRedundantPublications(
+  publications: AutonomousPublication[] | null,
+): AutonomousPublication[] {
+  if (!publications || !publications.length) return []
+  const seen = new Map<string, number>()
+  const result: AutonomousPublication[] = []
+  for (const pub of publications) {
+    const isResolved =
+      (pub.state === 'published' || pub.state === 'draft' || pub.state === 'withdrawn') &&
+      pub.content_id !== null &&
+      pub.revision !== null
+    if (!isResolved) {
+      result.push(pub)
+      continue
+    }
+    const key = `${pub.kind}:${pub.content_id}:${pub.revision}:${pub.state}:${pub.file_ids.join(',')}`
+    const existingIndex = seen.get(key)
+    const prev = existingIndex === undefined ? undefined : result[existingIndex]
+    if (existingIndex === undefined || prev === undefined) {
+      seen.set(key, result.length)
+      result.push(pub)
+    } else if (
+      pub.updated_at !== null &&
+      (prev.updated_at === null || pub.updated_at > prev.updated_at)
+    ) {
+      result[existingIndex] = pub
+    }
+  }
+  return result
+}

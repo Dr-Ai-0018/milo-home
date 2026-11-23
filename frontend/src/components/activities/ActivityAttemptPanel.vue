@@ -9,6 +9,7 @@ import type {
 } from '../../api/activities'
 import { observedClockLabel } from '../../utils/activities'
 import {
+  collapseRedundantPublications,
   describeAttemptStatus,
   describePublication,
   describeReceiptChoice,
@@ -45,6 +46,7 @@ const attemptInfo = computed(() => describeAttemptStatus(props.attempt, props.no
 const receiptInfo = computed(() =>
   props.receipt?.state === 'available' ? describeReceiptChoice(props.receipt) : null,
 )
+const visiblePublications = computed(() => collapseRedundantPublications(props.publications))
 </script>
 
 <template>
@@ -203,11 +205,11 @@ const receiptInfo = computed(() =>
         正在读取公开关联…
       </p>
       <ul
-        v-else-if="publications && publications.length"
+        v-else-if="visiblePublications.length"
         class="publication-list"
       >
         <li
-          v-for="pub in publications"
+          v-for="pub in visiblePublications"
           :key="pub.action_id"
           class="publication-row"
         >
