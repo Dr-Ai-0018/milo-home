@@ -22,6 +22,7 @@ from .autonomous_models import (
     AutonomousStopInput,
     AutonomousStopReceipt,
 )
+from .autonomous_results import read_receipt
 from .errors import ApiError
 from .routes import User
 
@@ -114,8 +115,7 @@ def stop(
     description=NOTICE,
 )
 def receipt(attempt_id: UUID, request: Request, user: User):
-    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
-    unavailable()
+    return read_receipt(request.app.state.database, user["id"], str(attempt_id))
 
 
 @router.get(
