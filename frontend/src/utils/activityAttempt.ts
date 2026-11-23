@@ -1,0 +1,220 @@
+import type { AutonomousAttempt, AutonomousPublication, AutonomousReceipt } from '../api/activities'
+import { isObservationFresh } from './activities'
+import { stampTime } from './time'
+
+const FAILURE_REASON_COPY: Record<NonNullable<AutonomousAttempt['failure_reason']>, string> = {
+  execution_failed: '这次执行中途出错了。',
+  invalid_result: '这次返回的结果格式无法核对，没有自动生效。',
+  host_cpu_limit: '宿主机当时较忙，按保护限制停下了这次执行。',
+  output_limit: '这次输出超过了单轮上限，已按保护规则停下。',
+  configuration_error: '运行配置或绑定有异常，需要本机核对。',
+  interrupted: '这次尝试中途被中断了。',
+}
+
+export interface AttemptStatusDisplay {
+  label: string
+  tone: 'calm' | 'active' | 'warn' | 'unknown'
+  detail: string
+  canStop: boolean
+  evidenceExpired: boolean
+}
+
+export function describeAttemptStatus(
+  attempt: AutonomousAttempt,
+  nowSeconds: number,
+): AttemptStatusDisplay {
+  const fresh = isObservationFresh(attempt, nowSeconds)
+  const inFlight =
+    attempt.state === 'reserved' || attempt.state === 'running' || attempt.state === 'stopping'
+
+  if (inFlight && !fresh) {
+    return {
+      label: '状态待重核',
+      tone: 'unknown',
+      detail: '上次运行观察已过有效期，不能确定现在是否还在进行，点“再看一眼”重新核对。',
+      canStop: false,
+      evidenceExpired: true,
+    }
+  }
+
+  switch (attempt.state) {
+    case 'reserved':
+      return {
+        label: '刚接上这一轮',
+        tone: 'active',
+        detail: attempt.deadline_at
+          ? `已预约本轮窗口，最晚到 ${stampTime(attempt.deadline_at)}。`
+          : '已预约本轮窗口，准备开始。',
+        canStop: true,
+        evidenceExpired: false,
+      }
+    case 'running':
+      return {
+        label: '这一轮正在做',
+        tone: 'active',
+        detail: attempt.started_at
+          ? `从 ${stampTime(attempt.started_at)} 开始，本轮只占一次受管理额度。`
+          : '这一轮正在进行中。',
+        canStop: true,
+        evidenceExpired: false,
+      }
+    case 'stopping':
+      return {
+        label: '正在停下这一次',
+        tone: 'active',
+        detail: '已收到停止请求，正在等待确认整个执行组停稳；不提前当作已结束。',
+        canStop: false,
+        evidenceExpired: false,
+      }
+    case 'completed':
+      return {
+        label: '这一轮结束了',
+        tone: 'calm',
+        detail: attempt.ended_at
+          ? `于 ${stampTime(attempt.ended_at)} 正常结束；目标是否做完看下方回执。`
+          : '这一轮已正常结束。',
+        canStop: false,
+        evidenceExpired: false,
+      }
+    case 'cancelled':
+      return {
+        label: '已确认停下',
+        tone: 'calm',
+        detail: attempt.ended_at
+          ? `已于 ${stampTime(attempt.ended_at)} 确认停下，之前已经发生的改动会保留。`
+          : '已确认停下，之前已经发生的改动会保留。',
+        canStop: false,
+        evidenceExpired: false,
+      }
+    case 'timed_out':
+      return {
+        label: '到点收尾了',
+        tone: 'warn',
+        detail: attempt.ended_at
+          ? `于 ${stampTime(attempt.ended_at)} 达到单轮时限并收尾。`
+          : '这一轮达到了单轮时限并收尾。',
+        canStop: false,
+        evidenceExpired: false,
+      }
+    case 'failed':
+      return {
+        label: '这次没跑通',
+        tone: 'warn',
+        detail: attempt.failure_reason
+          ? FAILURE_REASON_COPY[attempt.failure_reason]
+          : '这次尝试未能顺利完成。',
+        canStop: false,
+        evidenceExpired: false,
+      }
+    case 'needs_reconciliation':
+      return {
+        label: '情况尚待核对',
+        tone: 'warn',
+        detail:
+          '上次执行或停止回执未完整确认，现有占用已按保护规则保留，不会自动重跑；需本机核对后放行。',
+        canStop: false,
+        evidenceExpired: false,
+      }
+  }
+}
+
+export function describeReceiptChoice(receipt: AutonomousReceipt): {
+  badge: string
+  aside: string
+  goalLine: string
+  nextLine: string
+} {
+  const goalLine =
+    receipt.goal_completed === true
+      ? '这件事的目标已经告一段落。'
+      : receipt.goal_completed === false
+        ? '这一轮结束了，但整件事还没全部做完。'
+        : ''
+  const nextLine =
+    typeof receipt.next_check_at === 'number'
+      ? `米洛约了 ${stampTime(receipt.next_check_at)} 再回来看看。`
+      : receipt.choice === 'rest'
+        ? '这次没有设下一次时间，先歇一歇。'
+        : ''
+
+  switch (receipt.choice) {
+    case 'rest':
+      return { badge: '决定先歇一歇', aside: '歇着也是正经选择。', goalLine, nextLine }
+    case 'defer':
+      return { badge: '留到下次再看', aside: '记好时间，到时候再接着来。', goalLine, nextLine }
+    case 'continue':
+      return { badge: '打算接着做', aside: '', goalLine, nextLine }
+    case 'finish':
+      return { badge: '这一段完成了', aside: '', goalLine, nextLine }
+    case 'set_aside':
+      return { badge: '先搁在一边', aside: '不想继续就先放下，不算失败。', goalLine, nextLine }
+    default:
+      return { badge: '已留下回执', aside: '', goalLine, nextLine }
+  }
+}
+
+export function describePublication(pub: AutonomousPublication): {
+  kindLabel: string
+  stateLabel: string
+  isPublishedStamp: boolean
+  isWarn: boolean
+  note: string
+  publicRoute: string | null
+} {
+  const kindLabel = pub.kind === 'note' ? '公开近况' : '公开作品'
+  const revText = pub.revision !== null ? `第 ${pub.revision} 版` : ''
+  const fileNote = pub.file_ids.length ? `，关联 ${pub.file_ids.length} 份文件` : ''
+
+  switch (pub.state) {
+    case 'published':
+      return {
+        kindLabel,
+        stateLabel: '已公开',
+        isPublishedStamp: true,
+        isWarn: false,
+        note: `已发表为${kindLabel}${revText ? `（${revText}）` : ''}${fileNote}。`,
+        publicRoute:
+          pub.content_id !== null
+            ? pub.kind === 'note'
+              ? `/notes/${pub.content_id}`
+              : `/works/${pub.content_id}`
+            : null,
+      }
+    case 'draft':
+      return {
+        kindLabel,
+        stateLabel: '私密草稿',
+        isPublishedStamp: false,
+        isWarn: false,
+        note: `已存为${kindLabel}草稿${revText ? `（${revText}）` : ''}${fileNote}，目前未对外公开。`,
+        publicRoute: null,
+      }
+    case 'withdrawn':
+      return {
+        kindLabel,
+        stateLabel: '已从公开页撤下',
+        isPublishedStamp: false,
+        isWarn: false,
+        note: `该${kindLabel}${revText ? `（${revText}）` : ''}已撤下；本次活动的私密回执与封存文件仍原样保留。`,
+        publicRoute: null,
+      }
+    case 'failed':
+      return {
+        kindLabel,
+        stateLabel: '发表未完成',
+        isPublishedStamp: false,
+        isWarn: true,
+        note: `这次${kindLabel}发表没有完成，私密成果已原样留存。`,
+        publicRoute: null,
+      }
+    case 'needs_reconciliation':
+      return {
+        kindLabel,
+        stateLabel: '发表结果待核对',
+        isPublishedStamp: false,
+        isWarn: true,
+        note: `尚不能确认这次${kindLabel}是否已发布成功，需核对后再决定，不会自动重发。`,
+        publicRoute: null,
+      }
+  }
+}

@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import { api, ApiFailure, explain } from '../api/client'
 import type { Conversation, Thread, User, Workspace } from '../api/client'
+import { observationRemainingMs } from '../utils/activities'
 import { useRunHistory } from './useRunHistory'
 
 // 书信与聊天共用的私密状态：一次登录、一个 thread 及其会话。
@@ -21,6 +22,46 @@ const workspaces = ref<Workspace[]>([])
 const identityState = ref<'checking' | 'anonymous' | 'signed-in' | 'unavailable'>('checking')
 const knownIdentity = shallowRef<User | null>(null)
 const workspaceState = ref<'checking' | 'ready' | 'unavailable'>('checking')
+const activityAccessExpired = ref(false)
+let activityAccessTimer: ReturnType<typeof setTimeout> | null = null
+let identityReceivedAt = 0
+let identityReceivedClock = 0
+
+function clearActivityAccessTimer() {
+  if (activityAccessTimer !== null) clearTimeout(activityAccessTimer)
+  activityAccessTimer = null
+}
+
+function armActivityAccess(identity: User) {
+  clearActivityAccessTimer()
+  const access = identity.activity_access
+  if (!access) {
+    activityAccessExpired.value = false
+    return
+  }
+  const wall = Date.now() / 1000
+  const nowSec =
+    wall < access.observed_at
+      ? wall
+      : Math.max(wall, identityReceivedClock + (performance.now() - identityReceivedAt) / 1000)
+  const lifeMs = observationRemainingMs(access, nowSec)
+  activityAccessExpired.value = lifeMs <= 0
+  if (lifeMs <= 0) return
+  activityAccessTimer = setTimeout(
+    () => {
+      activityAccessTimer = null
+      if (knownIdentity.value === identity) armActivityAccess(identity)
+    },
+    Math.ceil(Math.min(lifeMs, 24 * 60 * 60 * 1000)),
+  )
+}
+
+const activityAccess = computed(() => {
+  if (identityState.value !== 'signed-in') return identityState.value
+  const access = knownIdentity.value?.activity_access
+  return !access || activityAccessExpired.value ? 'unknown' : access.state
+})
+
 const homeAccess = computed(() => {
   if (identityState.value !== 'signed-in') return identityState.value
   if (workspaceState.value !== 'ready') return workspaceState.value
@@ -52,6 +93,10 @@ function clear() {
   pending = null
   checkingIdentity = null
   checkingHome = null
+  clearActivityAccessTimer()
+  activityAccessExpired.value = false
+  identityReceivedAt = 0
+  identityReceivedClock = 0
   knownIdentity.value = null
   identityState.value = 'checking'
   workspaceState.value = 'checking'
@@ -100,6 +145,9 @@ function confirmIdentity() {
       if (own.aborted) return null
       if (knownIdentity.value && knownIdentity.value.id !== identity.id) clear()
       knownIdentity.value = identity
+      identityReceivedAt = performance.now()
+      identityReceivedClock = Date.now() / 1000
+      armActivityAccess(identity)
       identityState.value = 'signed-in'
       return identity
     })
@@ -325,6 +373,9 @@ export function usePrivateSession() {
     runsKnown,
     runsLoading,
     runsProblem,
+    knownIdentity,
+    identityState,
+    activityAccess,
     homeAccess,
     refreshHomeAccess,
     checked,
