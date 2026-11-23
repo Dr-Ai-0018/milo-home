@@ -105,7 +105,7 @@ uv run --project backend --frozen milo-home export-openapi --out contracts/opena
 cd frontend && pnpm api:generate
 ```
 
-自主活动已接通政策、真实安排、独立账号资格和读取 API，**执行服务尚未接通，默认关闭**。接口从实际路由导出；停止及成果读取在核对活动资格和尝试身份后返回 `503 autonomous_unavailable`，不会虚构停止确认或交付文件。页面仍可按 [合成场景](examples/autonomous-activities.json) 开发完整状态，真实联调须区分各阶段已接通的能力。
+自主活动已接通政策、真实安排、独立账号资格、读取 API 与显式单轮原生执行，**自动调度服务尚未接通，默认关闭**。接口从实际路由导出；原生尝试的停止请求保存后返回 `202`，原执行组确认停止后同键核对返回 `200`。成果读取及没有原生执行证据的历史尝试停止仍返回 `503 autonomous_unavailable`，不虚构交付或停止事实。页面可按 [合成场景](examples/autonomous-activities.json) 开发完整状态，真实联调须区分各阶段已接通的能力。
 
 - `/api/auth/me` 的可选 `activity_access` 独立于交办权限；缺失或 `null` 表示资格未知，不代表已授权或已拒绝。资格也不等于活动启用或公开能力。
 - 样例含固定 `observed_at`、HTTP 包和合成文件字节；预览时统一平移所有时间字段，分别按各观察的有效期降级。活动安排、一次尝试、结果及公开关联分别读取，局部失败不清空其他区块。
@@ -114,7 +114,7 @@ cd frontend && pnpm api:generate
 
 ### 自主活动的本机管理
 
-`activity` 命令只管理已有库，不隐式建库、升级、安装 timer 或调用模型；先显式运行 `init-db` 升级到当前 schema，再操作选定的隔离数据库：
+`activity` 命令只操作已有库，不隐式建库、升级或安装 timer；只有另行明确的 `run --execute` 会调用模型。先显式运行 `init-db` 升级到当前 schema，再操作选定的隔离数据库：
 
 ```bash
 uv run --project backend --frozen milo-home activity --help
@@ -133,6 +133,30 @@ uv run --project backend --frozen milo-home activity create \
 已有活动可以用 `revise --id ... --file ... --expected-revision ...` 搁下或结束。`opportunity schedule --id ... --due-at ... --policy-revision ...` 明确安排一次机会；若针对已有活动，另传 `--activity-id` 与 `--activity-revision`。`opportunity show/cancel` 核对或取消待执行机会，取消需原 `--expected-revision`。时间使用非负 Unix 秒，新安排不能回填过去；不设下次机会就保持安静，不按空闲 tick 自动补机会。
 
 修改政策会取消旧的待执行来源，修改活动会取消该活动旧的待执行来源；新的安排须明确保存。已领取来源保留原授权供后续执行核对，不能靠修订抹掉运行事实。暂停／恢复只变更后续开工开关，保留来源，不启用已关闭的政策；同一个控制键重查返回原始回执，当前状态以重读 overview 为准。CLI 创建和安排沿原 UUID 重试不会重复，取消／消费后的 UUID 永不复活。
+
+### 显式执行与仅核对恢复
+
+在已注册原生主对话、规则、工作区和共同执行额度的 Linux/systemd 环境中，可明确执行一个已保存且到期的机会：
+
+```bash
+uv run --project backend --frozen milo-home --config /path/to/site.toml activity run \
+  --opportunity OPPORTUNITY_UUID --native-home /path/to/existing/native-home \
+  --profile /path/to/provider.toml --credential-file /path/to/provider.key \
+  --timeout 3600 --execute
+```
+
+`profile` 和凭据文件也可由部署配置显式指定。不会初始化新主对话、更换模型或 cwd；沿原绑定使用 auto_review。一次机会最多发送一个原生 turn，内部工具步骤不增加受管理轮次；与回信、交办共同使用原预算、作息及互斥。管理员中断或活动账号的停止请求会尝试中断原 turn，并核对执行组实际停止。暂停后续安排不会中断当前尝试，也不会改变回信或交办接收。
+
+输出封存在私密数据库中，版本 1 的 [结果约定](contracts/autonomous-turn-result.schema.json) 与 [休息样例](examples/autonomous-turn-result.json) 包含简明回执、自选决定、目标完成与可空的下次时间。当前入口只执行并保存真实结果；未来安排的应用、成果 API、文件封存及发表由后续能力接通，不把选择意向当作已经排班或公开。
+
+发送、接受、终态或停止事实不明时，尝试保持 `needs_reconciliation` 和共同占用，不重发。显式恢复只核对原数据库、原主对话及原执行组，停止并补保存已经验证的原结果，不发送原生请求、不读取新凭据：
+
+```bash
+uv run --project backend --frozen milo-home --config /path/to/site.toml activity recover \
+  --attempt ATTEMPT_UUID --native-home /path/to/existing/native-home --confirm-stop
+```
+
+确认进程停止不能推断遗失的接受或终态；缺少原证据时继续保留未知。若只因保存失败延迟恢复，按原完成和停止时刻记账，不把补保存时间算作超时或第二轮。恢复中的文件与第三来源同代备份仍须后续验收。
 
 ### 前端检查与构建
 
