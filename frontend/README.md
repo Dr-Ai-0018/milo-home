@@ -62,7 +62,8 @@ MILO_DEV_API_TARGET=http://127.0.0.1:7485 pnpm dev
 
 ## 合成样例与验证脚本
 
-- 仓库根目录 `examples/` 提供明确标记为合成的接口样例（`public-notes.json`、`public-works.json`、`maintenance-status.json`、`noncompulsory-interaction.json`、`automatic-reply-status.json`、`work-progress.json`），用于在不依赖真实站点或私人数据的情况下核对前端状态。
+- 仓库根目录 `examples/` 提供明确标记为合成的接口样例（`autonomous-activities.json`、`public-notes.json`、`public-works.json`、`maintenance-status.json`、`noncompulsory-interaction.json`、`automatic-reply-status.json`、`work-progress.json`），用于在不依赖真实站点或私人数据的情况下核对前端状态。
+- 自主活动的定向生产包浏览器回归从根目录 [`scripts/verify_autonomous_ui.mjs`](../scripts/verify_autonomous_ui.mjs) 进入，按需选择返回／权限、控制或生命周期组，参数和边界见[脚本说明](../scripts/README.md#有限验证)。
 - `frontend/scripts/` 包含若干面向本地回环隔离环境的自动化脚本：
   - `check-api.mjs`：核对生成类型与 `contracts/openapi.json` 一致（`pnpm api:check`）。
   - `work-read-job.test.mjs`：工作桌任务读取状态机单测（`node scripts/work-read-job.test.mjs`）。

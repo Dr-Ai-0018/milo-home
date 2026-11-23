@@ -28,3 +28,14 @@ node scripts/prepare-public-work.mjs \
 本机开发命令统一经`python3 scripts/guard-command.py COMMAND ...`：当前允许CPU的一半、半核配额、768MiB与50秒期限，宿主繁忙时拒绝或停止自己的验证。不要因为中断就降低保护或重跑全套。
 
 `verify_public_notes_ui.py`、`verify_public_works_ui.py`、`verify_maintenance_ui.py`用于明确选择的合成隔离后端与生产包组合验证，参数见各脚本`--help`。不会替部署者证明真实备份或现站已发布；禁止把测试库接入生产执行。
+
+`verify_autonomous_ui.mjs`核对已经构建的`frontend/dist`，只启动回环静态服务器与新浏览器上下文，接口来自明确的合成活动样例。Playwright模块和Chromium路径须显式提供，不自动安装或下载：
+
+```sh
+python3 scripts/guard-command.py node scripts/verify_autonomous_ui.mjs \
+  --playwright /absolute/node_modules/playwright/index.mjs \
+  --chromium /absolute/chromium \
+  --out /absolute/new-review-directory --case core
+```
+
+按风险选择`core`（返回、撤权迟到、局部503与焦点）、`controls`（丢回应原键核对与停止终态）、`lifecycle`（独立过期、尝试切换、资格撤权与窄屏）。`--filter NAME_PART`只补指定失败项；输出`results.json`及所选场景截图，不连接现站、调用模型或证明真实后端已联调。

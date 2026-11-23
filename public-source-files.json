@@ -715,6 +715,8 @@
     "frontend/vite.config.ts",
     "public-source-files.json",
     "scripts/README.md",
+    "scripts/autonomous-ui-cases.mjs",
+    "scripts/autonomous-ui-runtime.mjs",
     "scripts/check-structure.py",
     "scripts/export-source.py",
     "scripts/guard-command.py",
@@ -722,6 +724,7 @@
     "scripts/render-deployment.py",
     "scripts/test_check_structure.py",
     "scripts/test_guard_command.py",
+    "scripts/verify_autonomous_ui.mjs",
     "scripts/verify_maintenance_ui.py",
     "scripts/verify_public_notes_ui.py",
     "scripts/verify_public_works_ui.py"
