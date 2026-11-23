@@ -25,7 +25,7 @@ class AutonomousPolicy:
 
     def access(self, user_id):
         now = int(self.clock())
-        with self.database.connect() as connection:
+        with self.database.snapshot() as connection:
             row = connection.execute(
                 "SELECT enabled,updated_at FROM autonomous_access WHERE user_id=?", (user_id,)
             ).fetchone()
@@ -52,7 +52,7 @@ class AutonomousPolicy:
         return self.access(user_id)
 
     def show(self):
-        with self.database.connect() as connection:
+        with self.database.snapshot() as connection:
             row = policy_row(connection)
             return {
                 "policy": policy_view(row),
@@ -63,21 +63,21 @@ class AutonomousPolicy:
         now = int(self.clock())
         values = content.model_dump(mode="json")
         values["publication"] = json.dumps(values["publication"], sort_keys=True)
+        values["workspace_revision"] = None
         with self.database.connect(write=True) as connection:
             old = policy_row(connection)
             if expected_revision != (old["revision"] if old else 0):
                 raise conflict()
             if content.workspace_id is not None:
-                if (
-                    connection.execute(
-                        "SELECT 1 FROM workspaces WHERE id=? AND enabled=1",
-                        (str(content.workspace_id),),
-                    ).fetchone()
-                    is None
-                ):
+                workspace = connection.execute(
+                    "SELECT revision FROM workspaces WHERE id=? AND enabled=1",
+                    (str(content.workspace_id),),
+                ).fetchone()
+                if workspace is None:
                     raise ApiError(
                         409, "activity_workspace_unavailable", "请先登记可用的主工作区。"
                     )
+                values["workspace_revision"] = workspace["revision"]
             enabling = content.enabled and (old is None or not old["enabled"])
             if enabling and first is None:
                 raise ApiError(

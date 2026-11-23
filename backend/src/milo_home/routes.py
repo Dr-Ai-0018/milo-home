@@ -52,6 +52,10 @@ def limit_auth(request: Request, action: str):
     request.app.state.auth.limit_attempt(client, action)
 
 
+def account_view(request: Request, user: dict):
+    return {**user, "activity_access": request.app.state.autonomous_policy.access(user["id"])}
+
+
 @router.post("/auth/accept-invite", response_model=UserView, status_code=201)
 def activate(body: ActivateInput, request: Request, response: Response):
     limit_auth(request, "activate")
@@ -59,7 +63,7 @@ def activate(body: ActivateInput, request: Request, response: Response):
         body.token.get_secret_value(), body.password.get_secret_value(), body.display_name
     )
     set_session(request, response, token)
-    return user
+    return account_view(request, user)
 
 
 @router.post("/auth/login", response_model=UserView)
@@ -67,7 +71,7 @@ def login(body: LoginInput, request: Request, response: Response):
     limit_auth(request, "login")
     user, token = request.app.state.auth.login(body.handle, body.password.get_secret_value())
     set_session(request, response, token)
-    return user
+    return account_view(request, user)
 
 
 @router.post("/auth/logout", status_code=204)
@@ -85,8 +89,8 @@ def logout(request: Request):
 
 
 @router.get("/auth/me", response_model=UserView)
-def me(user: User):
-    return user
+def me(request: Request, user: User):
+    return account_view(request, user)
 
 
 @router.get("/threads", response_model=list[ThreadView])

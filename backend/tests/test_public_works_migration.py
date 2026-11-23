@@ -7,7 +7,7 @@ import pytest
 from test_public_notes import content
 
 import milo_home.database as module
-from milo_home.database import Database
+from milo_home.database import CURRENT_SCHEMA_VERSION, Database
 from milo_home.database_inspection import inspect_database
 from milo_home.public_notes import PublicNotes
 
@@ -38,7 +38,7 @@ def test_v34_upgrade_preserves_all_rows_and_has_empty_work_catalog(tmp_path, mon
         }
     database.initialize()
     with database.connect() as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 35
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == CURRENT_SCHEMA_VERSION
         for name, rows in before.items():
             assert [tuple(r) for r in connection.execute(f'SELECT * FROM "{name}"')] == rows
         assert connection.execute("SELECT count(*) FROM public_works").fetchone()[0] == 0

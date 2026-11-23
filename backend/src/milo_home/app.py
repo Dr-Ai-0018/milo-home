@@ -7,6 +7,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .activity import ActivityService
 from .auth import AuthService
+from .autonomous_policy import AutonomousPolicy
+from .autonomous_queries import AutonomousQueries
 from .autonomous_routes import router as autonomous_router
 from .config import Settings
 from .conversation_routes import router as conversation_router
@@ -42,6 +44,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         database.initialize()
         app.state.auth = AuthService(database, configuration)
+        app.state.autonomous_policy = AutonomousPolicy(database)
+        app.state.autonomous_queries = AutonomousQueries(database)
         app.state.messages = MessageService(database)
         app.state.conversations = ConversationService(database)
         app.state.activity = ActivityService(database)

@@ -1,0 +1,11 @@
+{
+  "purpose": "在明确授权的范围内自由阅读、思考或制作小作品，也可以选择休息。",
+  "enabled": false,
+  "starts_paused": false,
+  "workspace_id": null,
+  "publication": {
+    "mode": "draft_only",
+    "kinds": [],
+    "sources": []
+  }
+}

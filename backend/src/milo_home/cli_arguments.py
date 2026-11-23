@@ -5,6 +5,7 @@ from datetime import date
 from pathlib import Path
 from uuid import UUID
 
+from .autonomous_cli import add_commands as add_activity_commands
 from .dev_fixture import SCENARIOS
 from .maintenance_cli import add_commands as add_maintenance_commands
 from .native_session_backup_cli import add_commands as add_native_backup_commands
@@ -69,6 +70,7 @@ def build_parser():
     event_commands.add_parser("status", help="只读查看事件计数和扫描游标")
     event_commands.add_parser("reconcile", help="收口已确认终态的运行，不停止或启动进程")
     add_commands(commands)
+    add_activity_commands(commands)
     add_scheduler_commands(commands)
     add_reply_service_commands(commands)
     add_service_commands(commands)

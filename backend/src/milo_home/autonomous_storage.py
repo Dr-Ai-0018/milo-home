@@ -114,14 +114,16 @@ def attempt_view(row, now):
 def append_policy(connection, content, revision, now):
     connection.execute(
         "INSERT INTO autonomous_policy_revisions "
-        "(revision,enabled,starts_paused,purpose,workspace_id,publication,updated_at) "
-        "VALUES (?,?,?,?,?,?,?)",
+        "(revision,enabled,starts_paused,purpose,workspace_id,"
+        "workspace_revision,publication,updated_at) "
+        "VALUES (?,?,?,?,?,?,?,?)",
         (
             revision,
             int(content["enabled"]),
             int(content["starts_paused"]),
             content["purpose"],
             content["workspace_id"],
+            content["workspace_revision"],
             content["publication"],
             now,
         ),

@@ -77,7 +77,7 @@ def handle_independent(args):
 def database_context(settings, args):
     database = Database(settings.database, paths=settings.paths)
     runtime = None
-    if args.command in {"reception", "revisit", "content"}:
+    if args.command in {"reception", "revisit", "content", "activity"}:
         if args.run_directory:
             raise ValueError("Interaction control does not use a private execution directory")
         if args.database_user:
@@ -109,6 +109,11 @@ def database_context(settings, args):
 
 
 def handle_before_initialization(database, runtime, settings, args):
+    if args.command == "activity":
+        from .autonomous_cli import handle
+
+        handle(database, args)
+        return True
     if args.command == "content":
         if args.content_action == "work":
             from .public_works_cli import handle as handle_work

@@ -1,4 +1,4 @@
-"""Contract-first declarations must remain unavailable, private and reproducible."""
+"""Frozen interface shapes must remain private and reproducible as stages connect."""
 
 import json
 from pathlib import Path
@@ -40,22 +40,22 @@ def operations():
     ]
 
 
-def test_contract_routes_never_claim_execution_or_write_business_data(client):
+def test_every_route_checks_independent_permission_and_does_not_write_when_denied(client):
     # All declared endpoints use the existing session, independently of desk access.
     for method, path, payload in operations():
         response = client.request(method, path, json=payload, headers={"Idempotency-Key": IDENTITY})
         assert response.status_code == 401
     activate(client)
     me = client.get("/api/auth/me").json()
-    assert me["activity_access"] is None  # unknown, not denied and not a grant
+    assert me["activity_access"]["state"] == "denied"
     assert client.get("/api/workspaces").json() == []
     with client.app.state.database.connect() as connection:
         before = connection.iterdump()
         original = list(before)
     for method, path, payload in operations():
         response = client.request(method, path, json=payload, headers={"Idempotency-Key": IDENTITY})
-        assert response.status_code == 503
-        assert response.json()["error"]["code"] == "autonomous_unavailable"
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "activity_access_denied"
         assert response.headers["cache-control"] == "no-store"
     with client.app.state.database.connect() as connection:
         assert list(connection.iterdump()) == original
@@ -75,7 +75,7 @@ def test_export_matches_actual_routes_without_opening_database(tmp_path):
     assert len(declarations) == 12
     for operation in declarations:
         assert operation["security"] == [{"APIKeyCookie": []}]
-        assert "Contract-only" in operation["description"]
+        assert "independent activity access" in operation["description"]
         assert operation["responses"]["503"]["content"]["application/json"]["schema"] == {
             "$ref": "#/components/schemas/ErrorEnvelope"
         }

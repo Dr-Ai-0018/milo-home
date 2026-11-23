@@ -13,7 +13,7 @@ RUN_COMMANDS = {
     "run-status",
     "recover-runs",
 }
-ACCOUNT_COMMANDS = RUN_COMMANDS | {"content", "reception", "revisit"}
+ACCOUNT_COMMANDS = RUN_COMMANDS | {"content", "reception", "revisit", "activity"}
 
 
 def command_overrides(args):

@@ -5759,7 +5759,7 @@
           "autonomous-activities"
         ],
         "summary": "Overview",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "overview_api_activities_overview_get",
         "responses": {
           "200": {
@@ -5886,7 +5886,7 @@
           "autonomous-activities"
         ],
         "summary": "Activities",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "activities_api_activities_get",
         "security": [
           {
@@ -6045,7 +6045,7 @@
           "autonomous-activities"
         ],
         "summary": "Control",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "control_api_activities_control_post",
         "security": [
           {
@@ -6194,7 +6194,7 @@
           "autonomous-activities"
         ],
         "summary": "Activity",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "activity_api_activities__activity_id__get",
         "security": [
           {
@@ -6333,7 +6333,7 @@
           "autonomous-activities"
         ],
         "summary": "Attempts",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "attempts_api_activities__activity_id__attempts_get",
         "security": [
           {
@@ -6502,7 +6502,7 @@
           "autonomous-activities"
         ],
         "summary": "Attempt",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "attempt_api_activity_attempts__attempt_id__get",
         "security": [
           {
@@ -6641,7 +6641,7 @@
           "autonomous-activities"
         ],
         "summary": "Stop",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "stop_api_activity_attempts__attempt_id__stop_post",
         "security": [
           {
@@ -6810,7 +6810,7 @@
           "autonomous-activities"
         ],
         "summary": "Receipt",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "receipt_api_activity_attempts__attempt_id__receipt_get",
         "security": [
           {
@@ -6949,7 +6949,7 @@
           "autonomous-activities"
         ],
         "summary": "Files",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "files_api_activity_attempts__attempt_id__files_get",
         "security": [
           {
@@ -7088,7 +7088,7 @@
           "autonomous-activities"
         ],
         "summary": "Download",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "download_api_activity_attempts__attempt_id__files__file_id__download_get",
         "security": [
           {
@@ -7238,7 +7238,7 @@
           "autonomous-activities"
         ],
         "summary": "Archive",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "archive_api_activity_attempts__attempt_id__files_archive_post",
         "security": [
           {
@@ -7388,7 +7388,7 @@
           "autonomous-activities"
         ],
         "summary": "Publications",
-        "description": "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected.",
+        "description": "Requires independent activity access. Persistence reads and future-start control are connected. Execution stop and delivery return 503 until their backend stages are connected.",
         "operationId": "publications_api_activity_attempts__attempt_id__publications_get",
         "security": [
           {

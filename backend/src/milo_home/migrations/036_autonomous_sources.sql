@@ -12,9 +12,11 @@ CREATE TABLE autonomous_policy_revisions (
     starts_paused INTEGER NOT NULL CHECK (starts_paused IN (0, 1)),
     purpose TEXT NOT NULL CHECK (length(purpose) BETWEEN 1 AND 2000),
     workspace_id TEXT REFERENCES workspaces(id),
+    workspace_revision INTEGER CHECK (workspace_revision >= 1),
     publication TEXT NOT NULL CHECK (json_valid(publication)),
     updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
-    CHECK (enabled = 0 OR workspace_id IS NOT NULL)
+    CHECK (enabled = 0 OR workspace_id IS NOT NULL),
+    CHECK ((workspace_id IS NULL) = (workspace_revision IS NULL))
 );
 CREATE TABLE autonomous_policy (
     id INTEGER PRIMARY KEY CHECK (id = 1),

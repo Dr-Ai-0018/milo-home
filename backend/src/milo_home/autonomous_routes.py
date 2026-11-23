@@ -1,9 +1,9 @@
-"""U1a declarations. Authenticated requests fail honestly until persistence is connected."""
+"""Private activity reads and future-start control; execution/delivery connect separately."""
 
 from typing import Annotated, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query, Response
+from fastapi import APIRouter, Header, Query, Request, Response
 
 from .autonomous_delivery_models import (
     AutonomousArchiveInput,
@@ -25,7 +25,11 @@ from .autonomous_models import (
 from .errors import ApiError
 from .routes import User
 
-NOTICE = "Contract-only (U1a). Returns 503 until the corresponding backend stage is connected."
+NOTICE = (
+    "Requires independent activity access. "
+    "Persistence reads and future-start control are connected. "
+    "Execution stop and delivery return 503 until their backend stages are connected."
+)
 router = APIRouter(prefix="/api", tags=["autonomous-activities"])
 Before = Annotated[int | None, Query(ge=1, le=2**63 - 1)]
 Limit = Annotated[int, Query(ge=1, le=50)]
@@ -33,43 +37,47 @@ Key = Annotated[UUID, Header(alias="Idempotency-Key")]
 
 
 def unavailable() -> NoReturn:
-    raise ApiError(503, "autonomous_unavailable", "自主活动尚未接通，请稍后再看。")
+    raise ApiError(503, "autonomous_unavailable", "这项活动能力尚未接通，请稍后再看。")
 
 
 @router.get("/activities/overview", response_model=AutonomousOverview, description=NOTICE)
-def overview(user: User):
-    unavailable()
+def overview(request: Request, user: User):
+    return request.app.state.autonomous_queries.overview(user["id"])
 
 
 @router.get("/activities", response_model=AutonomousActivityPage, description=NOTICE)
-def activities(user: User, before: Before = None, limit: Limit = 20):
-    unavailable()
+def activities(request: Request, user: User, before: Before = None, limit: Limit = 20):
+    return request.app.state.autonomous_queries.activities(user["id"], before, limit)
 
 
 @router.post("/activities/control", response_model=AutonomousControlReceipt, description=NOTICE)
-def control(body: AutonomousControlInput, user: User, idempotency_key: Key):
-    unavailable()
+def control(body: AutonomousControlInput, request: Request, user: User, idempotency_key: Key):
+    return request.app.state.autonomous_policy.control(user["id"], body, str(idempotency_key))
 
 
 @router.get(
     "/activities/{activity_id}", response_model=AutonomousActivityDetail, description=NOTICE
 )
-def activity(activity_id: UUID, user: User):
-    unavailable()
+def activity(activity_id: UUID, request: Request, user: User):
+    return request.app.state.autonomous_queries.activity(user["id"], str(activity_id))
 
 
 @router.get(
     "/activities/{activity_id}/attempts", response_model=AutonomousAttemptPage, description=NOTICE
 )
-def attempts(activity_id: UUID, user: User, before: Before = None, limit: Limit = 20):
-    unavailable()
+def attempts(
+    activity_id: UUID, request: Request, user: User, before: Before = None, limit: Limit = 20
+):
+    return request.app.state.autonomous_queries.attempts(
+        user["id"], str(activity_id), before, limit
+    )
 
 
 @router.get(
     "/activity-attempts/{attempt_id}", response_model=AutonomousAttemptView, description=NOTICE
 )
-def attempt(attempt_id: UUID, user: User):
-    unavailable()
+def attempt(attempt_id: UUID, request: Request, user: User):
+    return request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
 
 
 @router.post(
@@ -84,7 +92,10 @@ def attempt(attempt_id: UUID, user: User):
     },
     description=NOTICE,
 )
-def stop(attempt_id: UUID, body: AutonomousStopInput, user: User, idempotency_key: Key):
+def stop(
+    attempt_id: UUID, body: AutonomousStopInput, request: Request, user: User, idempotency_key: Key
+):
+    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
     unavailable()
 
 
@@ -93,14 +104,16 @@ def stop(attempt_id: UUID, body: AutonomousStopInput, user: User, idempotency_ke
     response_model=AutonomousReceiptView,
     description=NOTICE,
 )
-def receipt(attempt_id: UUID, user: User):
+def receipt(attempt_id: UUID, request: Request, user: User):
+    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
     unavailable()
 
 
 @router.get(
     "/activity-attempts/{attempt_id}/files", response_model=AutonomousFilePage, description=NOTICE
 )
-def files(attempt_id: UUID, user: User):
+def files(attempt_id: UUID, request: Request, user: User):
+    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
     unavailable()
 
 
@@ -121,7 +134,8 @@ def files(attempt_id: UUID, user: User):
     },
     description=NOTICE,
 )
-def download(attempt_id: UUID, file_id: UUID, user: User):
+def download(attempt_id: UUID, file_id: UUID, request: Request, user: User):
+    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
     unavailable()
 
 
@@ -142,7 +156,8 @@ def download(attempt_id: UUID, file_id: UUID, user: User):
     },
     description=NOTICE,
 )
-def archive(attempt_id: UUID, body: AutonomousArchiveInput, user: User):
+def archive(attempt_id: UUID, body: AutonomousArchiveInput, request: Request, user: User):
+    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
     unavailable()
 
 
@@ -151,5 +166,6 @@ def archive(attempt_id: UUID, body: AutonomousArchiveInput, user: User):
     response_model=AutonomousPublicationPage,
     description=NOTICE,
 )
-def publications(attempt_id: UUID, user: User):
+def publications(attempt_id: UUID, request: Request, user: User):
+    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
     unavailable()

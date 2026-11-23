@@ -105,12 +105,34 @@ uv run --project backend --frozen milo-home export-openapi --out contracts/opena
 cd frontend && pnpm api:generate
 ```
 
-自主活动目前交付的是 **U1a 接口契约**，不是已启用的执行功能。接口从实际路由声明导出；新增活动路由在登录后统一返回 `503 autonomous_unavailable`，后续持久化和执行阶段逐片接通。页面可先按 [合成场景](examples/autonomous-activities.json) 开发，不能把样例当作真实保存或执行证据。
+自主活动已接通政策、真实安排、独立账号资格和读取 API，**执行服务尚未接通，默认关闭**。接口从实际路由导出；停止及成果读取在核对活动资格和尝试身份后返回 `503 autonomous_unavailable`，不会虚构停止确认或交付文件。页面仍可按 [合成场景](examples/autonomous-activities.json) 开发完整状态，真实联调须区分各阶段已接通的能力。
 
 - `/api/auth/me` 的可选 `activity_access` 独立于交办权限；缺失或 `null` 表示资格未知，不代表已授权或已拒绝。资格也不等于活动启用或公开能力。
 - 样例含固定 `observed_at`、HTTP 包和合成文件字节；预览时统一平移所有时间字段，分别按各观察的有效期降级。活动安排、一次尝试、结果及公开关联分别读取，局部失败不清空其他区块。
 - 列表按永不复用的递增 `sequence` 倒序，`before` 是排他的游标；续页取 `next_before`，`null` 表示没有更早页。
 - 暂停后续和停止当前是不同操作；控制请求带 `Idempotency-Key` 及 `expected_revision`，版本冲突用 `409`，丢响应沿原键核对。停止的 `202 requested` 只是请求已收下，确认停止后才返回 `200 confirmed`。文件打包的 `file_ids: null` 表示全部，非空数组表示所选文件。
+
+### 自主活动的本机管理
+
+`activity` 命令只管理已有库，不隐式建库、升级、安装 timer 或调用模型；先显式运行 `init-db` 升级到当前 schema，再操作选定的隔离数据库：
+
+```bash
+uv run --project backend --frozen milo-home activity --help
+uv run --project backend --frozen milo-home activity policy show
+uv run --project backend --frozen milo-home activity policy configure \
+  --file examples/autonomous-policy.json --expected-revision 0
+uv run --project backend --frozen milo-home activity access grant --user USER_UUID
+uv run --project backend --frozen milo-home activity create \
+  --id ACTIVITY_UUID --file examples/autonomous-activity.json
+```
+
+示例政策保持关闭、私密；账号资格、活动启用和有限公开能力互不推导。被授予资格的账号可以读取同一份站主活动记录及控制后续开工，无需交办权限；每条活动 API 独立鉴权，匿名 `401`、未授权 `403`、不存在的记录 `404`。
+
+政策首次配置用 `--expected-revision 0`，以后传 `policy show` 的当前修订。启用时 JSON 必须明确 `enabled: true` 和已有 `workspace_id`，同时传 `--first-opportunity OPPORTUNITY_UUID --due-at UNIX_SECONDS` 安排一次自由选择机会；这里只保存来源，尚不会执行。政策冻结工作区身份和修订，HTTP 不暴露目录路径。配置有限公开能力时另需 `--confirm-public`；这也不自动公开任何内容。
+
+已有活动可以用 `revise --id ... --file ... --expected-revision ...` 搁下或结束。`opportunity schedule --id ... --due-at ... --policy-revision ...` 明确安排一次机会；若针对已有活动，另传 `--activity-id` 与 `--activity-revision`。`opportunity show/cancel` 核对或取消待执行机会，取消需原 `--expected-revision`。时间使用非负 Unix 秒，新安排不能回填过去；不设下次机会就保持安静，不按空闲 tick 自动补机会。
+
+修改政策会取消旧的待执行来源，修改活动会取消该活动旧的待执行来源；新的安排须明确保存。已领取来源保留原授权供后续执行核对，不能靠修订抹掉运行事实。暂停／恢复只变更后续开工开关，保留来源，不启用已关闭的政策；同一个控制键重查返回原始回执，当前状态以重读 overview 为准。CLI 创建和安排沿原 UUID 重试不会重复，取消／消费后的 UUID 永不复活。
 
 ### 前端检查与构建
 
