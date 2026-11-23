@@ -1,10 +1,11 @@
 """Private activity reads, future-start control and durable current-attempt stops."""
 
-from typing import Annotated, NoReturn
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, Request, Response
 
+from .autonomous_content import read_publications
 from .autonomous_delivery_models import (
     AutonomousArchiveInput,
     AutonomousFilePage,
@@ -25,23 +26,18 @@ from .autonomous_models import (
     AutonomousStopReceipt,
 )
 from .autonomous_results import read_receipt
-from .errors import ApiError
 from .routes import User
 
 NOTICE = (
     "Requires independent activity access. "
-    "Persistence reads, future-start control, finite scheduling and native stop are connected. "
-    "Receipt, file and publication delivery return 503 until connected; historical attempts "
-    "without native execution evidence also return 503 for stop."
+    "Persistence reads, future-start control, finite scheduling, native stop, private receipts, "
+    "explicit sealed files and exact content-action associations are connected. "
+    "Historical attempts without native execution evidence return 503 for delivery and stop."
 )
 router = APIRouter(prefix="/api", tags=["autonomous-activities"])
 Before = Annotated[int | None, Query(ge=1, le=2**63 - 1)]
 Limit = Annotated[int, Query(ge=1, le=50)]
 Key = Annotated[UUID, Header(alias="Idempotency-Key")]
-
-
-def unavailable() -> NoReturn:
-    raise ApiError(503, "autonomous_unavailable", "这项活动能力尚未接通，请稍后再看。")
 
 
 @router.get("/activities/overview", response_model=AutonomousOverview, description=NOTICE)
@@ -176,5 +172,4 @@ def archive(attempt_id: UUID, body: AutonomousArchiveInput, request: Request, us
     description=NOTICE,
 )
 def publications(attempt_id: UUID, request: Request, user: User):
-    request.app.state.autonomous_queries.attempt(user["id"], str(attempt_id))
-    unavailable()
+    return read_publications(request.app.state.database, user["id"], str(attempt_id))

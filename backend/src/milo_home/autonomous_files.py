@@ -30,7 +30,10 @@ def read_files(database, user_id, attempt_id):
         batch = published(connection, attempt_id)
         if batch is not None:
             return batch
-        result = sealed_result(connection, attempt_id)
+        try:
+            result = sealed_result(connection, attempt_id)
+        except ValueError as error:
+            raise ApiError(503, "autonomous_unavailable", "原活动文件选择需要核对。") from error
         state = "pending" if row["ended_at"] is None else "unavailable"
         if result is not None and not getattr(result, "files", []):
             state = "none"

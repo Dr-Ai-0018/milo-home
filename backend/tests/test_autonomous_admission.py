@@ -27,7 +27,7 @@ from milo_home.work_tasks import WorkTasks
 
 
 @pytest.fixture
-def activity_case(native_reply_case):
+def activity_case(native_reply_case, request):
     case, journal, *_ = native_reply_case
     database, owner, thread, schedule, directory, profile, key = case[0]
     now = case[1]
@@ -39,7 +39,20 @@ def activity_case(native_reply_case):
     first = AutonomousFirstOpportunity(id=uuid4(), due_at=now[0])
     policy.configure(
         AutonomousPolicyInput(
-            purpose="合成自由活动", enabled=True, workspace_id=linked.workspace_id
+            purpose="合成自由活动",
+            enabled=True,
+            workspace_id=linked.workspace_id,
+            **(
+                {
+                    "publication": {
+                        "mode": "publish_authorized",
+                        "kinds": ["note", "work"],
+                        "sources": ["activity_output"],
+                    }
+                }
+                if getattr(request, "param", None) == "publish"
+                else {}
+            ),
         ),
         0,
         first=first,

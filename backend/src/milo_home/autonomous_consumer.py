@@ -6,7 +6,8 @@ from contextlib import ExitStack
 
 from .automatic_queue import automatic_choice
 from .automatic_services import entry_available
-from .autonomous_choices import AutonomousChoices
+from .autonomous_pending import pending_outputs
+from .autonomous_recovery import save_outputs
 from .autonomous_services import AutonomousServices, require_service
 from .autonomous_worker import AutonomousWorker
 from .codex_rpc import ProtocolError
@@ -35,7 +36,9 @@ NORMAL_BLOCKS = {
 }
 
 
-def take_next(runtime, config, credential_file, seconds, stop, *, file_store=None):
+def take_next(
+    runtime, config, credential_file, seconds, stop, *, file_store=None, public_store=None
+):
     if type(seconds) is not int or not 1 <= seconds <= 3600:
         raise ValueError("Activity timeout must be 1–3600 seconds")
     services = AutonomousServices(runtime.database, runtime.clock)
@@ -55,7 +58,8 @@ def take_next(runtime, config, credential_file, seconds, stop, *, file_store=Non
             if stop.is_set():
                 return {"outcome": "stop_requested", "turns": 0}
             _original(runtime, entry, lease)
-            _save_pending(runtime)
+            if not _save_pending(runtime, lease, file_store, public_store):
+                return {"outcome": "activity_outputs_pending", "turns": 0}
             with runtime.database.connect(write=True) as connection:
                 now = int(runtime.clock())
                 require_service(connection, revision=entry["revision"], starting=True)
@@ -81,7 +85,12 @@ def take_next(runtime, config, credential_file, seconds, stop, *, file_store=Non
                 return stop.is_set()
 
             worker = AutonomousWorker(
-                runtime, config, credential, stop_requested=stop_requested, file_store=file_store
+                runtime,
+                config,
+                credential,
+                stop_requested=stop_requested,
+                file_store=file_store,
+                public_store=public_store,
             )
             report = worker.run_locked(
                 choice["key"], seconds, lease=lease, service_revision=entry["revision"]
@@ -115,13 +124,10 @@ def _original(runtime, entry, lease):
         raise ProtocolError("Activity service belongs to another original native runtime")
 
 
-def _save_pending(runtime):
+def _save_pending(runtime, lease, file_store, public_store):
     with runtime.database.snapshot() as connection:
-        rows = connection.execute(
-            "SELECT a.id FROM autonomous_attempts a JOIN autonomous_results r ON r.attempt_id=a.id "
-            "WHERE a.state='completed' AND NOT EXISTS "
-            "(SELECT 1 FROM autonomous_applications p WHERE p.attempt_id=a.id) "
-            "ORDER BY a.sequence LIMIT 20"
-        ).fetchall()
+        rows = pending_outputs(connection)
     for row in rows:
-        AutonomousChoices(runtime.database, runtime.clock).apply(row["id"])
+        save_outputs(runtime, row["id"], file_store, public_store, lease)
+    with runtime.database.snapshot() as connection:
+        return not pending_outputs(connection, limit=1)

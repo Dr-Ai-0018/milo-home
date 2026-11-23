@@ -2,6 +2,7 @@
 
 from .automatic_services import entry_available, service_database_matches
 from .autonomous_admission import require_authorization
+from .autonomous_pending import pending_outputs
 from .autonomous_services import service_row, service_scope, service_view
 from .errors import ApiError
 from .execution_budget import shared_budget_view, shared_policy
@@ -15,6 +16,8 @@ def activity_readiness(connection, policy, source, now, boot):
     elif policy["starts_paused"]:
         readiness = {"state": "blocked", "reason": "paused"}
     elif now < policy["updated_at"] or (source and now < source["created_at"]):
+        readiness = {"state": "unknown", "reason": None}
+    elif pending_outputs(connection, limit=1):
         readiness = {"state": "unknown", "reason": None}
     elif source is None:
         readiness = {"state": "waiting", "reason": "no_opportunity"}

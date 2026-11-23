@@ -75,6 +75,7 @@ class AutonomousTurnResultV2(AutonomousTurnResult):
         return self
 
 
+CURRENT_RESULT_VERSION = 2
 LEGACY_OUTPUT_SCHEMA = AutonomousTurnResult.model_json_schema()
 AUTONOMOUS_OUTPUT_SCHEMA = AutonomousTurnResultV2.model_json_schema()
 

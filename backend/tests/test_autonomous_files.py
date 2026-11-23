@@ -132,6 +132,19 @@ def test_ownership_and_shared_capacity_do_not_create_a_second_free_store(deliver
     assert not (store.root / "tasks" / report["attempt_id"]).exists()
 
 
+def test_prelaunch_directory_failure_is_known_and_does_not_strand_native_occupancy(delivered):
+    execution, _, _, _ = delivered
+    case, worker, _, source = execution
+    existing = worker.runtime.journal.binding().cwd / "activities" / source
+    existing.mkdir(parents=True)
+    report = worker.run(source, 60)
+    assert report["outcome"] == "failed" and report["turns"] == 0
+    assert not case[2].exists() and not worker.runtime.journal.outstanding()
+    with worker.runtime.database.snapshot() as connection:
+        row = connection.execute("SELECT * FROM autonomous_attempts").fetchone()
+        assert row["ended_at"] is not None and row["state"] == "failed"
+
+
 @pytest.mark.parametrize("kind", ["symlink", "hardlink", "directory"])
 def test_selected_source_rejects_unsafe_paths_without_scanning_workspace(
     delivered, monkeypatch, kind

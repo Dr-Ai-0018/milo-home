@@ -1,9 +1,11 @@
-"""Explicit one-opportunity native execution; no timer, hidden retries or publication."""
+"""One original native opportunity, followed by exact private and authorized content delivery."""
 
+import logging
 import sqlite3
 
 from .autonomous_admission import AutonomousAdmission
 from .autonomous_choices import AutonomousChoices
+from .autonomous_content import AutonomousContent
 from .autonomous_execution_store import AutonomousExecutionStore
 from .autonomous_files import seal_files
 from .autonomous_process import AutonomousProcess
@@ -14,10 +16,19 @@ from .errors import ApiError
 from .execution_lock import execution_lock
 from .work_attachment_source import prepare_owned_directories
 
+LOGGER = logging.getLogger(__name__)
+
 
 class AutonomousWorker:
     def __init__(
-        self, runtime, config, credential, *, stop_requested=lambda: False, file_store=None
+        self,
+        runtime,
+        config,
+        credential,
+        *,
+        stop_requested=lambda: False,
+        file_store=None,
+        public_store=None,
     ):
         self.runtime = runtime
         self.config = config
@@ -26,6 +37,7 @@ class AutonomousWorker:
         self.admission = AutonomousAdmission(runtime)
         self.store = AutonomousExecutionStore(runtime.database, runtime.clock)
         self.file_store = file_store
+        self.public_store = public_store
 
     def _prepare(self):
         runtime = self.runtime
@@ -51,7 +63,14 @@ class AutonomousWorker:
         self.runtime._identity(lease)
         self._prepare()
         attempt = self.admission.reserve(
-            opportunity_id, seconds, lease=lease, service_revision=service_revision
+            opportunity_id,
+            seconds,
+            lease=lease,
+            service_revision=service_revision,
+            delivery={
+                "private_files": self.file_store is not None,
+                "public_assets": self.public_store is not None,
+            },
         )
         live = AutonomousProcess(self, attempt, lease=lease)
         invalid_result = False
@@ -69,15 +88,27 @@ class AutonomousWorker:
                 self.store.mark_unknown(attempt["id"])
                 raise
         except ValueError:
+            if live.unit is None:
+                return self._not_launched(attempt["id"])
             invalid_result = True
         except (ProtocolError, DeliveryUnknown, RequestRejected):
             pass  # The original journal decides delivery knowledge, not the exception class.
         except (OSError, sqlite3.Error):
+            if live.unit is None:
+                return self._not_launched(attempt["id"])
             self.store.mark_unknown(attempt["id"])
             raise ApiError(
                 503, "needs_reconciliation", "原活动结果或执行证据待核对，不会重发。"
             ) from None
         return self._settle(live, lease, invalid_result=invalid_result)
+
+    def _not_launched(self, attempt_id):
+        # Directory preparation precedes stream/process creation. A known local
+        # failure here is not an unknown native turn and must not strand occupancy.
+        outcome = self.store.settle(
+            attempt_id, delivery_known=True, outcome="failed", failure_reason="configuration_error"
+        )
+        return self.report(attempt_id, outcome)
 
     def _settle(self, live, lease, *, invalid_result):
         row = self.store.get(live.attempt["id"])
@@ -103,7 +134,7 @@ class AutonomousWorker:
                     )
                 except (OSError, ValueError, sqlite3.Error):
                     # Execution is known; file failure must not erase its private receipt.
-                    pass
+                    LOGGER.warning("Activity file delivery needs reconciliation")
             outcome = {"completed": "completed", "failed": "failed", "interrupted": "cancelled"}[
                 terminal
             ]
@@ -125,6 +156,12 @@ class AutonomousWorker:
     def report(self, attempt_id, outcome):
         if outcome == "completed":
             AutonomousChoices(self.runtime.database, self.runtime.clock).apply(attempt_id)
+            AutonomousContent(
+                self.runtime.database,
+                self.runtime.clock,
+                private_store=self.file_store,
+                public_store=self.public_store,
+            ).apply(attempt_id)
         row = self.store.get(attempt_id)
         return {
             "attempt_id": attempt_id,

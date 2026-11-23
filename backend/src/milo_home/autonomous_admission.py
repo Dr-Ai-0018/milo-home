@@ -4,8 +4,11 @@ import hashlib
 import json
 from uuid import UUID, uuid4
 
+from .autonomous_content_context import content_context
+from .autonomous_pending import pending_outputs
 from .autonomous_services import require_service, service_scope
 from .autonomous_storage import activity_row, conflict, missing, policy_row
+from .autonomous_turn_result import CURRENT_RESULT_VERSION
 from .codex_rpc import ProtocolError
 from .errors import ApiError
 from .execution_budget import held_budget_allows, reserve_budget
@@ -71,7 +74,7 @@ class AutonomousAdmission:
         self.database = runtime.database
         self.clock = runtime.clock
 
-    def reserve(self, identity, seconds, *, lease, service_revision=None):
+    def reserve(self, identity, seconds, *, lease, service_revision=None, delivery=None):
         identity = str(UUID(identity))
         runtime, journal = self.runtime, self.runtime.journal
         runtime.verify_execution_rules()
@@ -98,14 +101,11 @@ class AutonomousAdmission:
                 self._service(
                     connection, policy, linked.binding_id, native_policy_digest, service_revision
                 )
-            if connection.execute(
-                "SELECT 1 FROM autonomous_results r "
-                "JOIN autonomous_attempts a ON a.id=r.attempt_id "
-                "WHERE a.state='completed' AND NOT EXISTS "
-                "(SELECT 1 FROM autonomous_applications p WHERE p.attempt_id=a.id) LIMIT 1"
-            ).fetchone():
+            if pending_outputs(connection, limit=1):
                 raise ApiError(
-                    409, "activity_choice_pending", "原活动决定尚待补保存，不会开启下一轮。"
+                    409,
+                    "activity_choice_pending",
+                    "原活动决定或内容动作尚待补保存，不会开启下一轮。",
                 )
             if opportunity["state"] != "scheduled":
                 raise ApiError(
@@ -127,7 +127,10 @@ class AutonomousAdmission:
                 if opportunity["activity_id"] is not None
                 else None
             )
-            prompt = self._input(opportunity, policy, activity, attempt_id, deadline)
+            contents = content_context(connection, opportunity["activity_id"])
+            prompt = self._input(
+                opportunity, policy, activity, attempt_id, deadline, contents, delivery
+            )
             connection.execute(
                 "UPDATE autonomous_opportunities SET state='claimed',"
                 "revision=revision+1,updated_at=? "
@@ -145,7 +148,7 @@ class AutonomousAdmission:
                 "(attempt_id,binding_id,fingerprint,native_policy_digest,native_thread_id,stream_id,"
                 "unit_name,input_id,input_text,input_digest,created_at,"
                 "service_revision,result_version) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,2)",
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     attempt_id,
                     linked.binding_id,
@@ -159,6 +162,7 @@ class AutonomousAdmission:
                     hashlib.sha256(prompt.encode()).hexdigest(),
                     now,
                     service_revision,
+                    CURRENT_RESULT_VERSION,
                 ),
             )
             result = dict(execution_row(connection, attempt_id))
@@ -166,10 +170,10 @@ class AutonomousAdmission:
         return result
 
     @staticmethod
-    def _input(opportunity, policy, activity, attempt_id, deadline):
+    def _input(opportunity, policy, activity, attempt_id, deadline, contents, delivery):
         context = {
             "kind": "autonomous_activity",
-            "version": 2,
+            "version": CURRENT_RESULT_VERSION,
             "attempt_id": attempt_id,
             "opportunity": {
                 key: opportunity[key]
@@ -186,6 +190,8 @@ class AutonomousAdmission:
             "deadline_at": deadline,
             "directories": owned_directories("activities", opportunity["id"]),
             "publication": json.loads(policy["publication"]),
+            "saved_content": contents,
+            "delivery": delivery or {"private_files": False, "public_assets": False},
             "activity": {
                 key: activity[key] for key in ("id", "revision", "title", "summary", "description")
             }
@@ -199,9 +205,13 @@ class AutonomousAdmission:
             "交回一份简明JSON结果；下一次时间可留空，明确填写时须晚于本轮结束。\n"
             "工作及交付目录见directories（相对原cwd），中间文件放work；仅明确选择handoff内的文件，"
             "给出文件id、单层文件名、确切字节数和SHA-256，不扫描其他目录。没有交付则files为空。\n"
+            "delivery说明本入口的实际文件能力；未配置private_files时files留空，"
+            "未配置public_assets时不提交带文件的作品草稿。\n"
             "内容动作只用独立公开副本；草稿、发表和撤下各给确切action_id、目标及预期版本，"
             "遵循publication授权，不提取私人往来。没有动作则actions为空。"
             "保存意向不等于动作已成功，执行后从实际关联核对。\n"
+            "saved_content只列这项活动实际保存的副本；expected_version指条目版本（新建为0），"
+            "revision指确切正文修订。publish/withdraw不带正文，file_ids必须是该修订的完整白名单。\n"
             + json.dumps(context, ensure_ascii=False, sort_keys=True)
         )
 

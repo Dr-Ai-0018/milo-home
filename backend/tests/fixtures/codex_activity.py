@@ -68,7 +68,7 @@ for line in sys.stdin:
         }
         if result["version"] == 2:
             result.update(files=[], actions=[])
-        if scenario == "files":
+        if scenario in {"files", "files_public"}:
             import hashlib
 
             handoff = workspace / context["directories"]["handoff_path"]
@@ -87,6 +87,32 @@ for line in sys.stdin:
                 )
             # Not selected: must never be swept into the index or an archive.
             (handoff / "unselected.txt").write_text("not selected")
+            if scenario == "files_public":
+                content_id = str(uuid5(NAMESPACE_URL, context["attempt_id"] + ":public-copy"))
+                file_ids = [item["id"] for item in result["files"]]
+                work = {
+                    "title": "合成活动作品",
+                    "summary": "独立公开副本",
+                    "body": "明确选择的公开说明",
+                    "content_date": "2026-11-23",
+                    "files": file_ids,
+                }
+                for operation, expected_version, copy in (("draft", 0, work), ("publish", 1, None)):
+                    result["actions"].append(
+                        {
+                            "action_id": str(
+                                uuid5(NAMESPACE_URL, context["attempt_id"] + operation)
+                            ),
+                            "kind": "work",
+                            "operation": operation,
+                            "content_id": content_id,
+                            "expected_version": expected_version,
+                            "revision": 1,
+                            "file_ids": file_ids,
+                            "work": copy,
+                            "note": None,
+                        }
+                    )
         if scenario == "choose":
             context = json.loads(request["params"]["input"][0]["text"].rsplit("\n", 1)[-1])
             result.update(

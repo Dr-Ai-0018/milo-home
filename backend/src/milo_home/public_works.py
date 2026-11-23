@@ -3,11 +3,11 @@
 import hashlib
 import json
 import time
-from pathlib import Path
 from uuid import UUID
 
 from .errors import ApiError
 from .public_asset_store import display_filename, source_snapshot
+from .public_work_imports import import_bytes
 from .public_work_records import (
     SUMMARY_COLUMNS,
     append_revision,
@@ -31,7 +31,7 @@ class PublicWorks:
             connection.execute("BEGIN")
             return local_view(connection, work_entry(connection, work_id))
 
-    def create(self, work_id, content):
+    def create(self, work_id, content, *, assets=()):
         work_id = str(UUID(work_id))
         content = PublicWorkInput.model_validate(content).model_dump(mode="json")
         now = int(self.clock())
@@ -41,6 +41,11 @@ class PublicWorks:
                 if saved_content(connection, work_id, 1) != content:
                     raise ApiError(409, "work_exists", "这个作品身份已有不同内容。")
                 return local_view(connection, row)
+            if assets:
+                # The complete first snapshot and its assets commit together.
+                connection.execute("PRAGMA defer_foreign_keys=ON")
+                for item, data in assets:
+                    import_bytes(connection, self.store, work_id, item, data, now)
             # Deferred foreign keys let selections be complete before latest points here.
             append_revision(connection, work_id, 1, content, now)
             connection.execute(
@@ -50,14 +55,17 @@ class PublicWorks:
             )
             return local_view(connection, work_entry(connection, work_id))
 
-    def revise(self, work_id, content, expected_version):
+    def revise(self, work_id, content, expected_version, *, assets=()):
         content = PublicWorkInput.model_validate(content).model_dump(mode="json")
         with self.database.connect(write=True) as connection:
             row = work_entry(connection, work_id)
             require_version(row, expected_version)
+            now = int(self.clock())
+            for item, data in assets:
+                import_bytes(connection, self.store, work_id, item, data, now)
             if saved_content(connection, row["id"], row["latest_revision"]) == content:
                 return local_view(connection, row)
-            revision, now = row["latest_revision"] + 1, int(self.clock())
+            revision = row["latest_revision"] + 1
             append_revision(connection, row["id"], revision, content, now)
             connection.execute(
                 "UPDATE public_works SET latest_revision=?,version=version+1,updated_at=? "
@@ -79,26 +87,9 @@ class PublicWorks:
             "size_bytes": len(data),
             "sha256": hashlib.sha256(data).hexdigest(),
         }
-        if self.store is None:
-            raise ValueError("Configure the separate public asset store before importing")
         with self.database.connect(write=True) as connection:
             work_entry(connection, work_id)
-            for workspace in connection.execute("SELECT root_path FROM workspaces"):
-                self.store.check_workspace(Path(workspace["root_path"]))
-            existing = connection.execute(
-                "SELECT * FROM public_work_assets WHERE id=?", (asset_id,)
-            ).fetchone()
-            if existing is not None and any(existing[k] != v for k, v in item.items()):
-                raise ApiError(
-                    409, "work_asset_changed", "该文件身份已封存不同内容，请使用新身份。"
-                )
-            self.store.seal(work_id, item, data)
-            if existing is None:
-                connection.execute(
-                    "INSERT INTO public_work_assets "
-                    "(id,work_id,filename,size_bytes,sha256,created_at) VALUES (?,?,?,?,?,?)",
-                    (*item.values(), int(self.clock())),
-                )
+            import_bytes(connection, self.store, work_id, item, data, int(self.clock()))
             return dict(
                 connection.execute(
                     "SELECT * FROM public_work_assets WHERE id=?", (asset_id,)

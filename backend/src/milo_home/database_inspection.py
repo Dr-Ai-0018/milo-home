@@ -3,6 +3,10 @@
 import time
 from pathlib import Path
 
+from .autonomous_delivery_integrity import (
+    autonomous_content_constraints_ok,
+    autonomous_delivery_constraints_ok,
+)
 from .autonomous_execution_integrity import autonomous_execution_constraints_ok
 from .autonomous_integrity import autonomous_constraints_ok
 from .autonomous_schedule_integrity import autonomous_schedule_constraints_ok
@@ -120,6 +124,10 @@ def inspect_constraints(connection, report, version):
         checks.append(("autonomous_execution", autonomous_execution_constraints_ok))
     if version >= 38:
         checks.append(("autonomous_schedule", autonomous_schedule_constraints_ok))
+    if version >= 39:
+        checks.append(("autonomous_delivery", autonomous_delivery_constraints_ok))
+    if version >= 40:
+        checks.append(("autonomous_content", autonomous_content_constraints_ok))
     for name, check in checks:
         valid = check(connection)
         report[f"{name}_constraints_ok"] = valid
