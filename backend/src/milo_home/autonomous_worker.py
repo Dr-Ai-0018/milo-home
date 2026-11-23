@@ -3,6 +3,7 @@
 import sqlite3
 
 from .autonomous_admission import AutonomousAdmission
+from .autonomous_choices import AutonomousChoices
 from .autonomous_execution_store import AutonomousExecutionStore
 from .autonomous_process import AutonomousProcess
 from .autonomous_protocol import protocol_proof, seal_result
@@ -39,28 +40,34 @@ class AutonomousWorker:
 
     def run(self, opportunity_id, seconds=3600):
         with execution_lock(self.runtime.database) as lease:
-            self._prepare()
-            attempt = self.admission.reserve(opportunity_id, seconds, lease=lease)
-            live = AutonomousProcess(self, attempt, lease=lease)
-            invalid_result = False
-            try:
-                live.execute()
-            except KeyboardInterrupt:
-                self.store.request_internal_stop(attempt["id"])
-            except ApiError as error:
-                if error.code not in {"activity_stop_requested", "activity_not_active"}:
-                    self.store.mark_unknown(attempt["id"])
-                    raise
-            except ValueError:
-                invalid_result = True
-            except (ProtocolError, DeliveryUnknown, RequestRejected):
-                pass  # The original journal, not the exception class, decides delivery knowledge.
-            except (OSError, sqlite3.Error):
+            return self.run_locked(opportunity_id, seconds, lease=lease)
+
+    def run_locked(self, opportunity_id, seconds, *, lease, service_revision=None):
+        self.runtime._identity(lease)
+        self._prepare()
+        attempt = self.admission.reserve(
+            opportunity_id, seconds, lease=lease, service_revision=service_revision
+        )
+        live = AutonomousProcess(self, attempt, lease=lease)
+        invalid_result = False
+        try:
+            live.execute()
+        except KeyboardInterrupt:
+            self.store.request_internal_stop(attempt["id"])
+        except ApiError as error:
+            if error.code not in {"activity_stop_requested", "activity_not_active"}:
                 self.store.mark_unknown(attempt["id"])
-                raise ApiError(
-                    503, "needs_reconciliation", "原活动结果或执行证据待核对，不会重发。"
-                ) from None
-            return self._settle(live, lease, invalid_result=invalid_result)
+                raise
+        except ValueError:
+            invalid_result = True
+        except (ProtocolError, DeliveryUnknown, RequestRejected):
+            pass  # The original journal decides delivery knowledge, not the exception class.
+        except (OSError, sqlite3.Error):
+            self.store.mark_unknown(attempt["id"])
+            raise ApiError(
+                503, "needs_reconciliation", "原活动结果或执行证据待核对，不会重发。"
+            ) from None
+        return self._settle(live, lease, invalid_result=invalid_result)
 
     def _settle(self, live, lease, *, invalid_result):
         row = self.store.get(live.attempt["id"])
@@ -95,6 +102,8 @@ class AutonomousWorker:
             ) from None
 
     def report(self, attempt_id, outcome):
+        if outcome == "completed":
+            AutonomousChoices(self.runtime.database, self.runtime.clock).apply(attempt_id)
         row = self.store.get(attempt_id)
         return {
             "attempt_id": attempt_id,

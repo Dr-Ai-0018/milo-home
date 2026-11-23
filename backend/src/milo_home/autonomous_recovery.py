@@ -2,6 +2,7 @@
 
 import sqlite3
 
+from .autonomous_choices import AutonomousChoices
 from .autonomous_execution_store import TERMINAL, AutonomousExecutionStore
 from .autonomous_protocol import protocol_proof, seal_result
 from .codex_rpc import ProtocolError
@@ -16,6 +17,8 @@ def recover_activity(runtime, attempt_id):
         original_database = runtime._identity(lease)
         row = store.get(attempt_id)
         if row["state"] in TERMINAL:
+            if row["state"] == "completed":
+                AutonomousChoices(runtime.database, runtime.clock).apply(attempt_id)
             return {
                 "attempt_id": attempt_id,
                 "outcome": row["state"],
@@ -90,6 +93,8 @@ def recover_activity(runtime, attempt_id):
                     }[terminal],
                     failure_reason=None if terminal == "completed" else "interrupted",
                 )
+            if outcome == "completed":
+                AutonomousChoices(runtime.database, runtime.clock).apply(attempt_id)
             return {
                 "attempt_id": attempt_id,
                 "outcome": outcome,

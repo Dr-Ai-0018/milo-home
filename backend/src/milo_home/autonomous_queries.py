@@ -2,6 +2,7 @@
 
 import time
 
+from .autonomous_readiness import activity_readiness
 from .autonomous_storage import (
     ACTIVE_ATTEMPTS,
     activity_row,
@@ -15,6 +16,7 @@ from .autonomous_storage import (
     policy_view,
     require_access,
 )
+from .management_lease import current_boot
 
 
 class AutonomousQueries:
@@ -33,21 +35,11 @@ class AutonomousQueries:
                 "JOIN autonomous_opportunities o ON o.id=a.opportunity_id "
                 f"WHERE a.state IN {ACTIVE_ATTEMPTS} LIMIT 1"
             ).fetchone()
-            if policy is None or not policy["enabled"]:
-                readiness = {"state": "blocked", "reason": "disabled"}
-            elif policy["starts_paused"]:
-                readiness = {"state": "blocked", "reason": "paused"}
-            elif next_ is None:
-                readiness = {"state": "waiting", "reason": "no_opportunity"}
-            elif next_["due_at"] > now:
-                readiness = {"state": "waiting", "reason": "not_due"}
-            else:
-                # U3 will supply actual service, schedule, budget and occupancy evidence.
-                readiness = {"state": "blocked", "reason": "service_unavailable"}
+            service, readiness = activity_readiness(connection, policy, next_, now, current_boot())
             return {
                 **observation(now),
                 "policy": policy_view(policy),
-                "service": {**observation(now), "state": "disabled", "reason": "not_registered"},
+                "service": service,
                 "readiness": readiness,
                 "next_opportunity": opportunity_view(next_),
                 "current_attempt": attempt_view(active, now),

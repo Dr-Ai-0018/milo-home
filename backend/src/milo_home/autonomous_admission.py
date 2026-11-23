@@ -4,6 +4,7 @@ import hashlib
 import json
 from uuid import UUID, uuid4
 
+from .autonomous_services import require_service, service_scope
 from .autonomous_storage import activity_row, conflict, missing, policy_row
 from .codex_rpc import ProtocolError
 from .errors import ApiError
@@ -54,7 +55,7 @@ def execution_row(connection, identity):
         "SELECT a.*,e.binding_id,e.fingerprint,e.native_policy_digest,e.native_thread_id,"
         "e.stream_id,e.unit_name,e.input_id,e.input_text,e.input_digest,e.authorized_at,"
         "e.request_id,e.accepted_turn_id,e.terminal,e.terminal_at,e.stop_confirmed_at,"
-        "e.validated_result_digest "
+        "e.validated_result_digest,e.service_revision "
         "FROM autonomous_attempts a JOIN autonomous_execution e ON e.attempt_id=a.id WHERE a.id=?",
         (identity,),
     ).fetchone()
@@ -69,7 +70,7 @@ class AutonomousAdmission:
         self.database = runtime.database
         self.clock = runtime.clock
 
-    def reserve(self, identity, seconds, *, lease):
+    def reserve(self, identity, seconds, *, lease, service_revision=None):
         identity = str(UUID(identity))
         runtime, journal = self.runtime, self.runtime.journal
         runtime.verify_execution_rules()
@@ -92,6 +93,19 @@ class AutonomousAdmission:
             policy = require_authorization(connection, opportunity, starting=True)
             if dict(policy) != expected:
                 raise conflict()
+            if service_revision is not None:
+                self._service(
+                    connection, policy, linked.binding_id, native_policy_digest, service_revision
+                )
+            if connection.execute(
+                "SELECT 1 FROM autonomous_results r "
+                "JOIN autonomous_attempts a ON a.id=r.attempt_id "
+                "WHERE a.state='completed' AND NOT EXISTS "
+                "(SELECT 1 FROM autonomous_applications p WHERE p.attempt_id=a.id) LIMIT 1"
+            ).fetchone():
+                raise ApiError(
+                    409, "activity_choice_pending", "原活动决定尚待补保存，不会开启下一轮。"
+                )
             if opportunity["state"] != "scheduled":
                 raise ApiError(
                     409, "activity_opportunity_taken", "这个机会已领取或收口，不会重发。"
@@ -128,8 +142,8 @@ class AutonomousAdmission:
             connection.execute(
                 "INSERT INTO autonomous_execution "
                 "(attempt_id,binding_id,fingerprint,native_policy_digest,native_thread_id,stream_id,"
-                "unit_name,input_id,input_text,input_digest,created_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                "unit_name,input_id,input_text,input_digest,created_at,service_revision) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     attempt_id,
                     linked.binding_id,
@@ -142,6 +156,7 @@ class AutonomousAdmission:
                     prompt,
                     hashlib.sha256(prompt.encode()).hexdigest(),
                     now,
+                    service_revision,
                 ),
             )
             result = dict(execution_row(connection, attempt_id))
@@ -234,7 +249,8 @@ class AutonomousAdmission:
                 reason = reason or "cancelled"
             if reason:
                 connection.execute(
-                    "UPDATE autonomous_attempts SET state='stopping',revision=revision+1,"
+                    "UPDATE autonomous_attempts SET state=CASE WHEN started_at IS NULL "
+                    "THEN 'reserved' ELSE 'stopping' END,revision=revision+1,"
                     "stop_requested_at=coalesce(stop_requested_at,?),"
                     "stop_reason=coalesce(stop_reason,?) "
                     "WHERE id=? AND state IN ('reserved','running')",
@@ -258,6 +274,14 @@ class AutonomousAdmission:
             require_authorization(
                 connection, opportunity_row(connection, current["opportunity_id"]), starting=True
             )
+            if current["service_revision"] is not None:
+                self._service(
+                    connection,
+                    policy_row(connection),
+                    current["binding_id"],
+                    current["native_policy_digest"],
+                    current["service_revision"],
+                )
             if (
                 now >= current["deadline_at"]
                 or not working(connection, now)
@@ -276,3 +300,13 @@ class AutonomousAdmission:
                     (now, attempt_id),
                 )
             return changed == 1
+
+    @staticmethod
+    def _service(connection, policy, binding_id, digest, revision):
+        service = require_service(connection, revision=revision, starting=True)
+        if (
+            not service_scope(service, policy)
+            or service["binding_id"] != binding_id
+            or service["native_policy_digest"] != digest
+        ):
+            raise ApiError(409, "activity_service_changed", "活动服务与原生身份不符。")

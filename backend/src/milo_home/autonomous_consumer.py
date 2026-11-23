@@ -1,0 +1,125 @@
+"""One finite automatic activity check, sharing arbitration and the original native worker."""
+
+import sqlite3
+import time
+from contextlib import ExitStack
+
+from .automatic_queue import automatic_choice
+from .automatic_services import entry_available
+from .autonomous_choices import AutonomousChoices
+from .autonomous_services import AutonomousServices, require_service
+from .autonomous_worker import AutonomousWorker
+from .codex_rpc import ProtocolError
+from .errors import ApiError
+from .execution_budget import reserve_budget
+from .execution_control import execution_busy, working
+from .execution_lock import execution_lock
+from .service_observation import timer_active
+from .work_credentials import load_credential
+
+NORMAL_BLOCKS = {
+    "activity_paused",
+    "activity_disabled",
+    "activity_not_due",
+    "activity_service_closed",
+    "activity_service_changed",
+    "activity_opportunity_taken",
+    "activity_policy_changed",
+    "activity_workspace_changed",
+    "activity_revision_conflict",
+    "run_busy",
+    "work_schedule_closed",
+    "daily_budget_exhausted",
+    "budget_clock_rewind",
+    "execution_clock_rewind",
+}
+
+
+def take_next(runtime, config, credential_file, seconds, stop):
+    if type(seconds) is not int or not 1 <= seconds <= 3600:
+        raise ValueError("Activity timeout must be 1–3600 seconds")
+    services = AutonomousServices(runtime.database, runtime.clock)
+    with runtime.database.snapshot() as connection:
+        entry = require_service(connection)
+    services.observe(timer_active=timer_active(entry["timer_unit"]))
+    if not entry_available(entry, int(runtime.clock()), services.boot, caller=True):
+        return {"outcome": "service_disabled_or_faulted", "turns": 0}
+    with ExitStack() as stack:
+        try:
+            lease = stack.enter_context(execution_lock(runtime.database))
+        except ApiError as error:
+            if error.code != "worker_busy":
+                raise
+            return {"outcome": "worker_busy", "turns": 0}
+        try:
+            if stop.is_set():
+                return {"outcome": "stop_requested", "turns": 0}
+            _original(runtime, entry, lease)
+            _save_pending(runtime)
+            with runtime.database.connect(write=True) as connection:
+                now = int(runtime.clock())
+                require_service(connection, revision=entry["revision"], starting=True)
+                if execution_busy(connection):
+                    return {"outcome": "run_busy", "turns": 0}
+                if not working(connection, now):
+                    return {"outcome": "work_schedule_closed", "turns": 0}
+                reserve_budget(connection, now, seconds, required=True)
+                choice = automatic_choice(
+                    connection, "activity", entry["owner_id"], now, services.boot
+                )
+            if choice is None or choice["kind"] != "activity":
+                return {"outcome": "waiting_or_other_entry_first", "turns": 0}
+            if credential_file is None:
+                raise ValueError("Automatic activity requires an explicit credential file")
+            credential = load_credential(config, credential_file)
+            next_observation = [time.monotonic() + 15]
+
+            def stop_requested():
+                if time.monotonic() >= next_observation[0]:
+                    services.observe(timer_active=timer_active(entry["timer_unit"]))
+                    next_observation[0] = time.monotonic() + 15
+                return stop.is_set()
+
+            worker = AutonomousWorker(runtime, config, credential, stop_requested=stop_requested)
+            report = worker.run_locked(
+                choice["key"], seconds, lease=lease, service_revision=entry["revision"]
+            )
+            if report["outcome"] in {"failed", "timed_out", "needs_reconciliation"}:
+                services.fault(
+                    "execution_failed"
+                    if report["outcome"] != "needs_reconciliation"
+                    else "needs_reconciliation"
+                )
+            return {key: report[key] for key in ("outcome", "turns")}
+        except ApiError as error:
+            if error.code in NORMAL_BLOCKS:
+                return {"outcome": error.code, "turns": 0}
+            services.fault("needs_reconciliation")
+            raise
+        except (OSError, ValueError, sqlite3.Error, ProtocolError):
+            services.fault("configuration_error")
+            raise
+
+
+def _original(runtime, entry, lease):
+    linked = runtime.check_activity_binding(
+        entry["workspace_id"], entry["workspace_revision"], lease=lease
+    )
+    if (
+        linked.binding_id != entry["binding_id"]
+        or linked.fingerprint != entry["fingerprint"]
+        or runtime.native_policy.digest != entry["native_policy_digest"]
+    ):
+        raise ProtocolError("Activity service belongs to another original native runtime")
+
+
+def _save_pending(runtime):
+    with runtime.database.snapshot() as connection:
+        rows = connection.execute(
+            "SELECT a.id FROM autonomous_attempts a JOIN autonomous_results r ON r.attempt_id=a.id "
+            "WHERE a.state='completed' AND NOT EXISTS "
+            "(SELECT 1 FROM autonomous_applications p WHERE p.attempt_id=a.id) "
+            "ORDER BY a.sequence LIMIT 20"
+        ).fetchall()
+    for row in rows:
+        AutonomousChoices(runtime.database, runtime.clock).apply(row["id"])

@@ -65,7 +65,8 @@ class AutonomousExecutionStore:
     def _stop(connection, attempt_id, now, reason):
         connection.execute(
             "UPDATE autonomous_attempts SET state=CASE WHEN state='needs_reconciliation' "
-            "THEN state ELSE 'stopping' END,stop_requested_at=coalesce(stop_requested_at,?),"
+            "THEN state WHEN started_at IS NULL THEN 'reserved' ELSE 'stopping' END,"
+            "stop_requested_at=coalesce(stop_requested_at,?),"
             "stop_reason=coalesce(stop_reason,?),revision=revision+1 "
             "WHERE id=? AND ended_at IS NULL AND stop_requested_at IS NULL",
             (now, reason, attempt_id),

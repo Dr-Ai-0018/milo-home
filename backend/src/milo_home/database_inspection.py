@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .autonomous_execution_integrity import autonomous_execution_constraints_ok
 from .autonomous_integrity import autonomous_constraints_ok
+from .autonomous_schedule_integrity import autonomous_schedule_constraints_ok
 from .database import CURRENT_SCHEMA_VERSION, RECORD_TABLES
 from .public_notes_integrity import public_notes_constraints_ok
 from .public_works_integrity import public_works_constraints_ok
@@ -117,6 +118,8 @@ def inspect_constraints(connection, report, version):
         checks.append(("autonomous", autonomous_constraints_ok))
     if version >= 37:
         checks.append(("autonomous_execution", autonomous_execution_constraints_ok))
+    if version >= 38:
+        checks.append(("autonomous_schedule", autonomous_schedule_constraints_ok))
     for name, check in checks:
         valid = check(connection)
         report[f"{name}_constraints_ok"] = valid

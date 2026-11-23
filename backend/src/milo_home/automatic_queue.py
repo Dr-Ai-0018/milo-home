@@ -1,6 +1,8 @@
 """One stable choice under the host lock; losing an election reserves nothing."""
 
 from .automatic_services import entry_available, require_entry, service_database_matches
+from .autonomous_queue import activity_candidate
+from .autonomous_services import require_service
 from .errors import ApiError
 from .reception import blocking_reason
 from .reply_scope import ReplyScope, queue_counts
@@ -38,13 +40,21 @@ def automatic_choice(connection, kind, owner, now, boot, *, session=None, reply_
     if kind == "work" and kind not in entries:
         # An upgrade does not silently put the existing work service under new control.
         return {"kind": "work"}
-    own = require_entry(connection, kind, owner)
+    own = (
+        require_service(connection, starting=True)
+        if kind == "activity"
+        else require_entry(connection, kind, owner)
+    )
+    if kind == "activity" and own["owner_id"] != owner:
+        raise ApiError(409, "service_scope_changed", "活动服务不属于原主对话账号。")
     if kind == "work" and own["session_id"] != session:
         raise ApiError(409, "service_scope_changed", "自动交办主会话与登记不符。")
     if not entry_available(own, now, boot, caller=True):
         return None
     choices = []
     for candidate_kind, entry in entries.items():
+        if entry["owner_id"] != owner:
+            continue
         if not service_database_matches(connection, entry):
             continue
         if not entry_available(entry, now, boot, caller=candidate_kind == kind):
@@ -67,8 +77,14 @@ def automatic_choice(connection, kind, owner, now, boot, *, session=None, reply_
                 for row in candidates
                 if row["ready_at"] <= now
             )
+    activity = activity_candidate(
+        connection, owner, now, boot, caller=kind == "activity", external_ready=bool(choices)
+    )
+    if activity:
+        choices.append(activity)
+    priority = {"reply": 0, "work": 1, "activity": 2}
     return (
-        min(choices, key=lambda row: (row["ready_at"], row["kind"], row["key"]))
+        min(choices, key=lambda row: (row["ready_at"], priority[row["kind"]], row["key"]))
         if choices
         else None
     )

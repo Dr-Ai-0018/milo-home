@@ -9,7 +9,7 @@ import pytest
 import milo_home.database as module
 from milo_home.autonomous_inputs import AutonomousFirstOpportunity, AutonomousPolicyInput
 from milo_home.autonomous_policy import AutonomousPolicy
-from milo_home.database import Database
+from milo_home.database import CURRENT_SCHEMA_VERSION, Database
 from milo_home.work_access import WorkAccess
 
 
@@ -60,7 +60,7 @@ def test_v36_every_old_column_and_row_survives_with_no_new_execution_permission(
     before = old_rows(database)
     database.initialize()
     with database.snapshot() as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 37
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == CURRENT_SCHEMA_VERSION
         for name, (columns, rows) in before.items():
             actual = [
                 {key: row[key] for key in columns}
