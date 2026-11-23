@@ -18,11 +18,7 @@ from .native_session_backup import (
     verified_manifest,
 )
 from .paired_attachment_backup import (
-    attachment_index,
-    capture_attachments,
-    restore_attachments,
     verify_attachment_archive,
-    verify_attachment_source,
 )
 from .paired_backup_components import capture_components
 from .paired_backup_state import (
@@ -33,13 +29,17 @@ from .paired_backup_state import (
     rehearse_historical_business,
     source_state,
 )
+from .paired_file_components import (
+    FileComponents,
+    archive_file_index,
+    check_asset_roots,
+    restore_private_files,
+)
 from .paired_generation_format import artifact_inventory, reply_scope
 from .public_asset_backup import (
-    capture_public_assets,
     public_asset_index,
     restore_public_assets,
     verify_public_archive,
-    verify_public_source,
 )
 from .reply_route_backup import rehearse_routes, verified_routes
 from .runtime_evidence_backup import rehearse_runtime, verified_runtime
@@ -95,16 +95,6 @@ def _generation_manifest(
     }
 
 
-def _check_asset_roots(stores, home, workspace, output):
-    for store in stores:
-        if store is not None:
-            store.check_workspace(workspace)
-            independent_output(store.root, output)
-            independent_output(store.root, home)
-    if all(store is not None for store in stores):
-        independent_output(stores[0].root, stores[1].root)
-
-
 def capture_generation(
     database,
     home,
@@ -126,7 +116,7 @@ def capture_generation(
         independent_output(source, output)
     if reply_directory is not None:
         independent_output(reply_directory, output)
-    _check_asset_roots((attachment_store, public_asset_store), home, workspace, output)
+    check_asset_roots((attachment_store, public_asset_store), home, workspace, output)
     started = datetime.now(UTC).isoformat()
     with execution_lock(database) as lease:
         options = dict(
@@ -137,14 +127,11 @@ def capture_generation(
             reply_directory=reply_directory,
         )
         before = source_state(database, home, workspace, lease, **options)
-        attachments = attachment_index(database, budget)
-        if attachments and attachment_store is None:
-            raise ValueError("Paired capture requires the indexed attachment store")
-        assets = public_asset_index(database, budget)
-        if assets and public_asset_store is None:
-            raise ValueError("Paired capture requires the indexed public asset store")
-        asset_bytes = sum(item["size_bytes"] for item in [*attachments, *assets])
-        before["estimated_peak_bytes"] += 4 * asset_bytes
+        activities = "autonomous" in before["business"]
+        files = FileComponents.source(
+            database, attachment_store, public_asset_store, budget, activities=activities
+        )
+        before["estimated_peak_bytes"] += files.peak_bytes
         process_before = observe_recorded(home, budget=budget)
         new_directory(output, budget, before["estimated_peak_bytes"])
         # Root-private output is never accessed while ServiceDatabase demotes the UID.
@@ -159,28 +146,18 @@ def capture_generation(
             != before["business"]
         ):
             raise ValueError("Captured business snapshot differs from the generation baseline")
-        if attachment_index(snapshot, budget) != attachments:
-            raise ValueError("Captured business snapshot has a different attachment index")
-        if public_asset_index(snapshot, budget) != assets:
-            raise ValueError("Captured business snapshot has a different public asset index")
-        if attachments:
-            capture_attachments(output, attachment_store, attachments)
-        capture_public_assets(output, public_asset_store, assets)
+        files.verify_index(snapshot)
+        files.capture(output)
         components = capture_components(home, workspace, output, before, options)
         process_after = observe_recorded(home, budget=budget)
         if process_before["families"] != process_after["families"]:
             raise ValueError("Recorded process families changed during capture")
         after = source_state(database, home, workspace, lease, **options)
-        after["estimated_peak_bytes"] += 4 * asset_bytes
-        if (
-            after != before
-            or attachment_index(database, budget) != attachments
-            or public_asset_index(database, budget) != assets
-        ):
+        after["estimated_peak_bytes"] += files.peak_bytes
+        if after != before:
             raise ValueError("A paired source changed across the generation capture")
-        if attachments:
-            verify_attachment_source(attachment_store, attachments)
-        verify_public_source(public_asset_store, assets)
+        files.verify_index(database)
+        files.verify_source()
         manifest = _generation_manifest(
             home,
             workspace,
@@ -191,16 +168,9 @@ def capture_generation(
             (process_before, process_after),
             budget,
         )
-        manifest["public_assets"] = {
-            "source": str(public_asset_store.root) if public_asset_store else None,
-            "index": assets,
-        }
+        files.add_manifest(manifest)
         if reply_directory is not None:
             manifest["reply_source"] = str(reply_directory)
-        if attachments:
-            manifest["attachment_source"] = str(attachment_store.root)
-            verify_attachment_archive(manifest, attachments)
-        verify_public_archive(manifest, assets)
         return _publish_generation(output, manifest, lease, budget)
 
 
@@ -225,7 +195,7 @@ def verified_generation(archive, digest, budget):
         raise ValueError("Paired artifacts differ from the total manifest or budget")
     digests = manifest["components"]
     schema = manifest["baseline"]["business"]["schema"]
-    attachments = attachment_index(Database(archive / "business.sqlite3"), budget)
+    attachments = archive_file_index(Database(archive / "business.sqlite3"), manifest, budget)
     assets = public_asset_index(Database(archive / "business.sqlite3"), budget)
     verify_public_archive(manifest, assets)
     if bool(attachments) != (manifest["version"] == 2 or "attachment_source" in manifest):
@@ -362,9 +332,7 @@ def rehearse_generation(archive, output, digest, *, budget=DEFAULT_BUDGET):
         budget=budget,
         database=Database(output / "business.sqlite3"),
     )
-    attachments = restore_attachments(
-        archive, output, attachment_index(Database(output / "business.sqlite3"), budget), budget
-    )
+    files = restore_private_files(archive, output, manifest, budget)
     assets = restore_public_assets(
         archive, output, public_asset_index(Database(output / "business.sqlite3"), budget), budget
     )
@@ -376,7 +344,7 @@ def rehearse_generation(archive, output, digest, *, budget=DEFAULT_BUDGET):
         "runtime": runtime,
         "native": native,
         "workspace": workspace,
-        "attachments_restored": attachments,
+        **files,
         "public_assets_restored": assets,
         "quiescence_verified": False,
         "protocol_restore_verified": False,

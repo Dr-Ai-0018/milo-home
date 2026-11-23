@@ -99,15 +99,19 @@ def test_peak_includes_four_attachment_copies_and_reserves_free_space(paired_cas
 
     root, database, home, workspace, _, _ = paired_case
     policy = BackupPolicy(RESERVE, include=("extra.txt",))
-    monkeypatch.setattr(module, "source_state", lambda *a, **kw: {"estimated_peak_bytes": 1000})
-    monkeypatch.setattr(module, "attachment_index", lambda *a: [{"size_bytes": RESERVE // 4}])
+    monkeypatch.setattr(
+        module, "source_state", lambda *a, **kw: {"estimated_peak_bytes": 1000, "business": {}}
+    )
+    monkeypatch.setattr(
+        module, "source_file_index", lambda *a, **kw: ([{"size_bytes": RESERVE // 4}], [])
+    )
     store = SimpleNamespace(root=root / "sealed", check_workspace=lambda _: None)
     result = preflight_backup(
         database, home, workspace, root / "archive", policy, attachment_store=store
     )
     assert result["reason"] == "budget_insufficient"
     assert result["estimated_peak_bytes"] == RESERVE + 1000
-    monkeypatch.setattr(module, "attachment_index", lambda *a: [])
+    monkeypatch.setattr(module, "source_file_index", lambda *a, **kw: ([], []))
     monkeypatch.setattr(module.shutil, "disk_usage", lambda _: SimpleNamespace(free=RESERVE + 999))
     result = preflight_backup(database, home, workspace, root / "archive", policy)
     assert result["reason"] == "disk_insufficient"

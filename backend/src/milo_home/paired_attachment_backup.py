@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+from .autonomous_delivery_integrity import autonomous_delivery_constraints_ok
 from .work_attachment_source import MAX_FILE_BYTES
 from .work_attachment_store import AttachmentStore
 from .workspace_archive_files import read_file, write_file
@@ -9,10 +10,11 @@ from .workspace_archive_files import read_file, write_file
 MAX_ENTRIES = 12000
 
 
-def attachment_index(database, budget):
+def attachment_index(database, budget, *, activities=True):
     with database.connect() as connection:
         connection.execute("BEGIN")
-        if connection.execute("PRAGMA user_version").fetchone()[0] < 24:
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        if version < 24:
             return []
         if connection.execute(
             "SELECT 1 FROM work_attachment_batches b WHERE (state='available') != "
@@ -23,6 +25,18 @@ def attachment_index(database, budget):
             "SELECT task_id,id,size_bytes,sha256 FROM work_attachments ORDER BY task_id,id LIMIT ?",
             (MAX_ENTRIES + 1,),
         ).fetchall()
+        if activities and version >= 39:
+            if not autonomous_delivery_constraints_ok(connection):
+                raise ValueError("Activity attachment index and original results disagree")
+            rows += connection.execute(
+                "SELECT attempt_id,id,size_bytes,sha256 FROM autonomous_files "
+                "ORDER BY attempt_id,id LIMIT ?",
+                (MAX_ENTRIES + 1,),
+            ).fetchall()
+    return bounded_index(rows, budget)
+
+
+def bounded_index(rows, budget):
     result = []
     used = 0
     for row in rows:
@@ -38,10 +52,22 @@ def attachment_index(database, budget):
 
 
 def _name(item):
-    task, identifier = item["task_id"], item["id"]
-    if str(UUID(task)) != task or str(UUID(identifier)) != identifier:
+    activity = "attempt_id" in item
+    owner, identifier = item["attempt_id"] if activity else item["task_id"], item["id"]
+    if str(UUID(owner)) != owner or str(UUID(identifier)) != identifier:
         raise ValueError("Attachment index contains a noncanonical identity")
-    return f"attachments/tasks/{task}/{identifier}"
+    namespace = "activities" if activity else "tasks"
+    return f"attachments/{namespace}/{owner}/{identifier}"
+
+
+def _read_owned(store, item):
+    if store is None:
+        raise ValueError("Paired capture requires the indexed attachment store")
+    namespace = "activities" if "attempt_id" in item else "tasks"
+    selected = AttachmentStore(
+        store.root, max_bytes=store.max_bytes, owner=store.owner, namespace=namespace
+    )
+    return selected.read(item.get("attempt_id", item.get("task_id")), item)
 
 
 def _archive_path(directory, item):
@@ -55,12 +81,12 @@ def _archive_path(directory, item):
 
 def capture_attachments(output, store, index):
     for item in index:
-        write_file(_archive_path(output, item), store.read(item["task_id"], item))
+        write_file(_archive_path(output, item), _read_owned(store, item))
 
 
 def verify_attachment_source(store, index):
     for item in index:
-        store.read(item["task_id"], item)
+        _read_owned(store, item)
 
 
 def verify_attachment_archive(manifest, index):

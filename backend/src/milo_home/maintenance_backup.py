@@ -9,9 +9,9 @@ from .database_identity import private_run_directory
 from .execution_lock import execution_lock
 from .maintenance_policy import BackupPolicy, trusted_bytes
 from .native_session_backup import independent_output
-from .paired_attachment_backup import attachment_index
 from .paired_backup import rehearse_generation
 from .paired_backup_state import source_state
+from .paired_file_components import source_file_index
 from .public_asset_backup import public_asset_index
 from .workspace_archive_files import RESERVE
 from .workspace_git import names
@@ -69,7 +69,12 @@ def preflight_backup(
             **policy.paired_options(),
             reply_directory=reply_directory,
         )
-        attachments = attachment_index(database, policy.budget_bytes)
+        attachments, _ = source_file_index(
+            database,
+            attachment_store,
+            policy.budget_bytes,
+            activities="autonomous" in state["business"],
+        )
         if attachments and attachment_store is None:
             raise ValueError("Maintenance requires the indexed attachment store")
         assets = public_asset_index(database, policy.budget_bytes)
