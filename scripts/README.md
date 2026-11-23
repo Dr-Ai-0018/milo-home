@@ -23,6 +23,8 @@ node scripts/prepare-public-work.mjs \
 
 ## 有限验证
 
+部署生成器的活动预览须同时显式传`--execution --activities`及原登记owner／session；默认不输出活动服务。它只生成`milo-home-activity.service`和`.timer`供审阅，检查真实保存的机会，保留原native-home／模型及资源边界，不安装、登记、启用或调用模型。实际管理与有限消费者命令见[源码README](../README.md#有限自动活动入口)。
+
 本机开发命令统一经`python3 scripts/guard-command.py COMMAND ...`：当前允许CPU的一半、半核配额、768MiB与50秒期限，宿主繁忙时拒绝或停止自己的验证。不要因为中断就降低保护或重跑全套。
 
 `verify_public_notes_ui.py`、`verify_public_works_ui.py`、`verify_maintenance_ui.py`用于明确选择的合成隔离后端与生产包组合验证，参数见各脚本`--help`。不会替部署者证明真实备份或现站已发布；禁止把测试库接入生产执行。

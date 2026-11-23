@@ -105,7 +105,7 @@ uv run --project backend --frozen milo-home export-openapi --out contracts/opena
 cd frontend && pnpm api:generate
 ```
 
-自主活动已接通政策、真实安排、独立账号资格、读取 API 与显式单轮原生执行，**自动调度服务尚未接通，默认关闭**。接口从实际路由导出；原生尝试的停止请求保存后返回 `202`，原执行组确认停止后同键核对返回 `200`。成果读取及没有原生执行证据的历史尝试停止仍返回 `503 autonomous_unavailable`，不虚构交付或停止事实。页面可按 [合成场景](examples/autonomous-activities.json) 开发完整状态，真实联调须区分各阶段已接通的能力。
+自主活动已接通政策、真实安排、独立账号资格、读取 API、原生单轮执行及有限自动消费者，**默认关闭，需分别明确政策和服务登记**。接口从实际路由导出；原生尝试的停止请求保存后返回 `202`，原执行组确认停止后同键核对返回 `200`。成果读取及没有原生执行证据的历史尝试停止仍返回 `503 autonomous_unavailable`，不虚构交付或停止事实。页面可按 [合成场景](examples/autonomous-activities.json) 开发完整状态，真实联调须区分各阶段已接通的能力。
 
 - `/api/auth/me` 的可选 `activity_access` 独立于交办权限；缺失或 `null` 表示资格未知，不代表已授权或已拒绝。资格也不等于活动启用或公开能力。
 - 样例含固定 `observed_at`、HTTP 包和合成文件字节；预览时统一平移所有时间字段，分别按各观察的有效期降级。活动安排、一次尝试、结果及公开关联分别读取，局部失败不清空其他区块。
@@ -147,7 +147,7 @@ uv run --project backend --frozen milo-home --config /path/to/site.toml activity
 
 `profile` 和凭据文件也可由部署配置显式指定。不会初始化新主对话、更换模型或 cwd；沿原绑定使用 auto_review。一次机会最多发送一个原生 turn，内部工具步骤不增加受管理轮次；与回信、交办共同使用原预算、作息及互斥。管理员中断或活动账号的停止请求会尝试中断原 turn，并核对执行组实际停止。暂停后续安排不会中断当前尝试，也不会改变回信或交办接收。
 
-输出封存在私密数据库中，版本 1 的 [结果约定](contracts/autonomous-turn-result.schema.json) 与 [休息样例](examples/autonomous-turn-result.json) 包含简明回执、自选决定、目标完成与可空的下次时间。当前入口只执行并保存真实结果；未来安排的应用、成果 API、文件封存及发表由后续能力接通，不把选择意向当作已经排班或公开。
+输出封存在私密数据库中，版本 1 的 [结果约定](contracts/autonomous-turn-result.schema.json) 与 [休息样例](examples/autonomous-turn-result.json) 包含简明回执、自选决定、目标完成与可空的下次时间。有效结果只应用一次，保存自选意图和明确的未来机会；休息且不设时间便安静结束。原活动后来被修改或政策改变时，迟到结果保留，旧安排不复活。成果 API、文件封存及发表仍由后续能力接通，不把选择意向当作已经公开。
 
 发送、接受、终态或停止事实不明时，尝试保持 `needs_reconciliation` 和共同占用，不重发。显式恢复只核对原数据库、原主对话及原执行组，停止并补保存已经验证的原结果，不发送原生请求、不读取新凭据：
 
@@ -157,6 +157,25 @@ uv run --project backend --frozen milo-home --config /path/to/site.toml activity
 ```
 
 确认进程停止不能推断遗失的接受或终态；缺少原证据时继续保留未知。若只因保存失败延迟恢复，按原完成和停止时刻记账，不把补保存时间算作超时或第二轮。恢复中的文件与第三来源同代备份仍须后续验收。
+
+### 有限自动活动入口
+
+政策启用和服务启用分开。登记服务时默认关闭，明确恢复后才允许新领取；这些命令不会安装或启动 timer：
+
+```bash
+uv run --project backend --frozen milo-home --config /path/to/site.toml activity service register \
+  --native-home /path/to/existing/native-home --timer-unit milo-home-activity.timer
+uv run --project backend --frozen milo-home --config /path/to/site.toml activity service status
+uv run --project backend --frozen milo-home --config /path/to/site.toml activity service resume
+uv run --project backend --frozen milo-home --config /path/to/site.toml activity take-next \
+  --native-home /path/to/existing/native-home --execute
+```
+
+`take-next` 使用部署配置里的 profile 与凭据文件引用；也可显式传 `--profile`、`--credential-file` 和 `--timeout`。每次至多执行一个真实到期机会，不持续等候；没有来源或未到期便零模型调用，不因空闲生成新邀请。明确安排与来信、交办按就绪时间公平排序，同秒按回信→交办→活动；自由机会让外部已就绪来源先走。运行中收到新信照常保存，不强行中断活动。
+
+网页暂停／恢复只管后续安排；本机 `activity service disable` 关闭活动服务新领取，两者都不截断当前轮或关闭回信／交办。停止当前仍走真实停止链。服务故障会锁住后续活动；核对原尝试并用 `activity recover` 补存原结果后，再用 `activity service resume` 明确恢复。服务观察独立过期；重启或恢复到另一数据库身份不冒充已安排。
+
+部署生成器只有显式加 `--execution --activities` 才输出活动 service／timer 预览；保留共同资源及期限边界，不安装或启用。网页回执、文件及发表通道仍待后续接线，当前自动入口不代表整阶段已经上线。
 
 ### 前端检查与构建
 
