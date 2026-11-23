@@ -1,0 +1,275 @@
+/* 尝试面板：回执、封存文件纸面卡片、公开印章与历史切换。 */
+.attempt-panel {
+  margin-top: var(--space-6);
+}
+
+.attempt-panel-head {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--gridline);
+}
+
+.attempt-panel-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.attempt-seq {
+  font-family: var(--font-num);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.attempt-state-label.is-active {
+  color: var(--atext);
+  font-weight: 600;
+}
+
+.attempt-state-label.is-warn {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.attempt-state-detail {
+  margin: var(--space-2) 0 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.attempt-state-detail.is-warn {
+  color: var(--error);
+}
+
+.attempt-stop-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.attempt-stop-btn {
+  color: var(--atext);
+  font-weight: 600;
+}
+
+.attempt-inline-note {
+  margin: var(--space-2) 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--soft);
+}
+
+.attempt-inline-note.is-warn {
+  color: var(--error);
+}
+
+.attempt-section {
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--gridline);
+}
+
+.attempt-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.attempt-section-title {
+  margin: 0 0 var(--space-2);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--deep);
+}
+
+.attempt-muted {
+  margin: 0;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.receipt-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+}
+
+.receipt-choice-badge {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--deep);
+}
+
+.receipt-body {
+  margin: var(--space-2) 0 0;
+  white-space: pre-wrap;
+  font-size: 15px;
+  line-height: 1.78;
+  color: var(--ink);
+}
+
+.receipt-followup {
+  margin: var(--space-2) 0 0;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.attempt-file-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.sealed-file-list,
+.publication-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* 只有独立交付文件才使用克制的纸面卡片 */
+.sealed-file-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-paper);
+}
+
+.sealed-file-check {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sealed-file-meta {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.sealed-file-name {
+  font-family: var(--font-num);
+  font-size: 14px;
+  color: var(--deep);
+  overflow-wrap: anywhere;
+}
+
+.sealed-file-size {
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.sealed-file-dl {
+  min-height: 36px;
+  font-weight: 600;
+}
+
+/* 公开关联：只有「已公开」使用印章色 */
+.publication-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.publication-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-chip);
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.publication-tag.is-published {
+  border-color: var(--stamp);
+  color: var(--atext);
+  font-weight: 700;
+}
+
+.publication-tag.is-warn {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.publication-note {
+  color: var(--ink);
+}
+
+.publication-link {
+  font-weight: 600;
+  color: var(--atext);
+}
+
+.attempts-list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.attempt-history-btn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.attempt-history-btn:hover {
+  border-color: var(--gridline);
+  background: color-mix(in srgb, var(--sheet) 60%, var(--paper));
+}
+
+.attempt-history-btn.is-selected {
+  border-color: var(--rule);
+  background: var(--sheet);
+}
+
+.attempt-history-state,
+.attempt-history-time {
+  color: var(--soft);
+}
+
+.attempt-history-time {
+  font-size: 12px;
+}
+
+@media (max-width: 560px) {
+  .sealed-file-card {
+    padding: var(--space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attempt-history-btn {
+    transition: none;
+  }
+}
