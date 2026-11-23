@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
+from .autonomous_models import AutonomousAccessView
+
 
 class InputModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -40,6 +42,7 @@ class UserView(BaseModel):
     id: UUID
     handle: str
     display_name: str
+    activity_access: AutonomousAccessView | None = None
 
 
 class MessageInput(InputModel):

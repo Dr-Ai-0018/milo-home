@@ -7,6 +7,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .activity import ActivityService
 from .auth import AuthService
+from .autonomous_routes import router as autonomous_router
 from .config import Settings
 from .conversation_routes import router as conversation_router
 from .conversations import ConversationService
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(maintenance_router)
     app.include_router(public_notes_router)
     app.include_router(public_works_router)
+    app.include_router(autonomous_router)
 
     @app.get("/api/health")
     def health():
