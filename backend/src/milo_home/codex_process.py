@@ -14,7 +14,7 @@ def native_unit_name(value):
     return (
         isinstance(value, str)
         and re.fullmatch(
-            r"milo-(?:work-[0-9a-f]{32}|"
+            r"milo-(?:(?:work|activity)-[0-9a-f]{32}|"
             r"reply-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.service",
             value,
         )

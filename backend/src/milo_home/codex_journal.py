@@ -177,9 +177,15 @@ class PrivateJournal:
             raise ProtocolError("Existing runtime installation differs from its binding")
         return CodexRuntime(Path(value["cli"]), Path(value["tool_host"]))
 
-    def open_stream(self, unit: str) -> str:
-        stream = uuid4().hex
+    def open_stream(self, unit: str, *, stream=None, binding=None) -> str:
+        stream = stream or uuid4().hex
         with self._connect() as connection:
+            if binding is not None:
+                row = connection.execute(
+                    "SELECT value FROM business_binding WHERE singleton=1"
+                ).fetchone()
+                if row is None or json.loads(row[0]) != asdict(binding):
+                    raise ProtocolError("Native stream differs from its business binding")
             self._open_stream(connection, unit, stream)
         return stream
 

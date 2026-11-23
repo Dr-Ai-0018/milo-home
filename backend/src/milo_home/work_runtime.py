@@ -222,6 +222,38 @@ class WorkRuntime:
     def check_session_binding(self, owner, session_id, *, lease):
         return self._check_existing_binding(owner, lease, session_id=session_id)
 
+    def check_activity_binding(self, workspace_id, workspace_revision, *, lease):
+        """Verify the original main independently of an activity viewer's desk permission."""
+        snapshot, root, linked = self._snapshot(lease)
+        if linked is None or self.native_policy is None:
+            raise ProtocolError("An explicitly registered native main is required")
+        with self.database.snapshot() as connection:
+            row = connection.execute(
+                "SELECT s.*,b.binding_id,b.fingerprint,w.root_path,w.revision,w.enabled "
+                "FROM work_sessions s JOIN work_runtime_bindings b ON b.session_id=s.id "
+                "JOIN workspaces w ON w.id=s.workspace_id WHERE s.id=?",
+                (linked.session_id,),
+            ).fetchone()
+            if (
+                row is None
+                or not row["enabled"]
+                or row["workspace_id"] != workspace_id
+                or row["revision"] != workspace_revision
+                or row["root_path"] != root
+                or row["fingerprint"] != snapshot["fingerprint"]
+                or linked
+                != BusinessBinding(
+                    binding_id=row["binding_id"],
+                    session_id=row["id"],
+                    owner_id=row["owner_id"],
+                    workspace_id=workspace_id,
+                    **snapshot,
+                )
+            ):
+                raise ProtocolError("Activity policy differs from the registered native main")
+        self._identity(lease)
+        return linked
+
     def _check_existing_binding(self, owner, lease, *, task_id=None, session_id=None):
         snapshot, root, linked = self._snapshot(lease)
         with self.database.connect() as connection:

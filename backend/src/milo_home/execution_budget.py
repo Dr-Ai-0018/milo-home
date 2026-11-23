@@ -92,8 +92,28 @@ def latest_execution_time(connection):
         "UNION ALL SELECT max(created_at) FROM execution_permits "
         "UNION ALL SELECT max(launched_at) FROM execution_permits "
         "UNION ALL SELECT max(ended_at) FROM execution_permits "
+        "UNION ALL SELECT max(created_at) FROM autonomous_attempts "
+        "UNION ALL SELECT max(started_at) FROM autonomous_attempts "
+        "UNION ALL SELECT max(ended_at) FROM autonomous_attempts "
         "UNION ALL SELECT updated_at FROM execution_policy)"
     ).fetchone()[0]
+
+
+def _activity_usage(connection, start, end):
+    launches = seconds = 0
+    rows = connection.execute(
+        "SELECT * FROM autonomous_attempts WHERE created_at>=? AND created_at<?", (start, end)
+    )
+    for row in rows:
+        active = row["state"] in {"reserved", "running", "stopping", "needs_reconciliation"}
+        if not active and row["started_at"] is None:
+            continue
+        launches += 1
+        duration = (row["deadline_at"] or row["created_at"] + 3600) - row["created_at"]
+        seconds += (
+            duration if active else min(duration, max(1, row["ended_at"] - row["created_at"]))
+        )
+    return launches, seconds
 
 
 def shared_budget_view(connection, policy, now: int, timeout: int) -> dict:
@@ -106,7 +126,9 @@ def shared_budget_view(connection, policy, now: int, timeout: int) -> dict:
     latest = latest_execution_time(connection)
     old_launches, old_seconds = _legacy_usage(connection, start, end)
     new_launches, new_seconds = _window_usage(connection, start, end)
-    launches, seconds = old_launches + new_launches, old_seconds + new_seconds
+    activity_launches, activity_seconds = _activity_usage(connection, start, end)
+    launches = old_launches + new_launches + activity_launches
+    seconds = old_seconds + new_seconds + activity_seconds
     remaining_launches = None if policy.daily_launches is None else policy.daily_launches - launches
     remaining_seconds = None if policy.daily_seconds is None else policy.daily_seconds - seconds
     allowed = min(timeout, end - now)

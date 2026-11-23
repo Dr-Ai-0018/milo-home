@@ -19,7 +19,9 @@ def execution_busy(connection) -> bool:
         connection.execute(
             "SELECT 1 FROM runs WHERE status IN ('queued','running','stopping') "
             "UNION ALL SELECT 1 FROM execution_windows WHERE state!='closed' "
-            "UNION ALL SELECT 1 FROM work_main_creations WHERE state!='closed' LIMIT 1"
+            "UNION ALL SELECT 1 FROM work_main_creations WHERE state!='closed' "
+            "UNION ALL SELECT 1 FROM autonomous_attempts WHERE state IN "
+            "('reserved','running','stopping','needs_reconciliation') LIMIT 1"
         ).fetchone()
         is not None
     )

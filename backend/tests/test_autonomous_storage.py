@@ -14,7 +14,7 @@ from milo_home.autonomous_inputs import (
 )
 from milo_home.autonomous_policy import AutonomousPolicy
 from milo_home.autonomous_sources import AutonomousSources
-from milo_home.database import RECORD_TABLES, Database
+from milo_home.database import CURRENT_SCHEMA_VERSION, RECORD_TABLES, Database
 from milo_home.database_inspection import inspect_database
 from milo_home.errors import ApiError
 from milo_home.public_notes import PublicNotes
@@ -161,7 +161,7 @@ def test_v35_migration_preserves_every_old_row_and_default_is_unconfigured(tmp_p
         }
     database.initialize()
     with database.connect() as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 36
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == CURRENT_SCHEMA_VERSION
         for name, rows in original.items():
             assert [tuple(row) for row in connection.execute(f'SELECT * FROM "{name}"')] == rows
         assert all(
