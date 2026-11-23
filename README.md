@@ -105,6 +105,13 @@ uv run --project backend --frozen milo-home export-openapi --out contracts/opena
 cd frontend && pnpm api:generate
 ```
 
+自主活动目前交付的是 **U1a 接口契约**，不是已启用的执行功能。接口从实际路由声明导出；新增活动路由在登录后统一返回 `503 autonomous_unavailable`，后续持久化和执行阶段逐片接通。页面可先按 [合成场景](examples/autonomous-activities.json) 开发，不能把样例当作真实保存或执行证据。
+
+- `/api/auth/me` 的可选 `activity_access` 独立于交办权限；缺失或 `null` 表示资格未知，不代表已授权或已拒绝。资格也不等于活动启用或公开能力。
+- 样例含固定 `observed_at`、HTTP 包和合成文件字节；预览时统一平移所有时间字段，分别按各观察的有效期降级。活动安排、一次尝试、结果及公开关联分别读取，局部失败不清空其他区块。
+- 列表按永不复用的递增 `sequence` 倒序，`before` 是排他的游标；续页取 `next_before`，`null` 表示没有更早页。
+- 暂停后续和停止当前是不同操作；控制请求带 `Idempotency-Key` 及 `expected_revision`，版本冲突用 `409`，丢响应沿原键核对。停止的 `202 requested` 只是请求已收下，确认停止后才返回 `200 confirmed`。文件打包的 `file_ids: null` 表示全部，非空数组表示所选文件。
+
 ### 前端检查与构建
 
 ```bash

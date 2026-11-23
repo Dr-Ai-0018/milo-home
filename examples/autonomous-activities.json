@@ -1,0 +1,3759 @@
+{
+  "synthetic": true,
+  "contract_version": 1,
+  "implementation_stage": "contract_only",
+  "note": "合成页面样例；U1a运行时仅声明路由并返回503，不代表真实保存或执行已接通。",
+  "observed_at": 1795420800,
+  "ids": {
+    "user": "00000000-0000-0000-0000-000000000001",
+    "workspace": "00000000-0000-0000-0000-000000000002",
+    "activity": "00000000-0000-0000-0000-00000000000a",
+    "opportunity": "00000000-0000-0000-0000-000000000014",
+    "attempt": "00000000-0000-0000-0000-00000000001e",
+    "file": "00000000-0000-0000-0000-000000000028",
+    "file_two": "00000000-0000-0000-0000-000000000029",
+    "action": "00000000-0000-0000-0000-000000000032",
+    "content": "00000000-0000-0000-0000-00000000003c",
+    "operation": "00000000-0000-0000-0000-000000000046"
+  },
+  "paths": {
+    "me": "/api/auth/me",
+    "workspaces": "/api/workspaces",
+    "overview": "/api/activities/overview",
+    "activities": "/api/activities",
+    "activity": "/api/activities/00000000-0000-0000-0000-00000000000a",
+    "attempts": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+    "attempt": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+    "control": "/api/activities/control",
+    "receipt": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+    "files": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+    "publications": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+    "stop": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/stop",
+    "download": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files/00000000-0000-0000-0000-000000000028/download",
+    "archive": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files/archive"
+  },
+  "binary_fixtures": [
+    {
+      "id": "00000000-0000-0000-0000-000000000028",
+      "filename": "synthetic-notes.md",
+      "size_bytes": 28,
+      "sha256": "2177e61d17f03ebbbdcd39d377782b334caa50a2f1307744e9f4f1e924f28f3f",
+      "body_base64": "IyBTeW50aGV0aWMgYWN0aXZpdHkgb3V0cHV0Cg=="
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000029",
+      "filename": "synthetic-table.csv",
+      "size_bytes": 23,
+      "sha256": "56d5b8f0108a9262d8587d0db2d5925b1ee4343430b73a7064690d3868e63acf",
+      "body_base64": "aXRlbSx2YWx1ZQpzeW50aGV0aWMsMQo="
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "granted_without_desk",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": null,
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "disabled",
+              "reason": "not_registered"
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [],
+            "next_before": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "desk_without_activity_access",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "denied"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": [
+            {
+              "id": "00000000-0000-0000-0000-000000000002",
+              "name": "合成交办桌"
+            }
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 403,
+          "body": {
+            "error": {
+              "code": "autonomous_forbidden",
+              "message": "[合成] 此账号无活动权限。"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 403,
+          "body": {
+            "error": {
+              "code": "autonomous_forbidden",
+              "message": "[合成] 此账号无活动权限。"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "granted_but_disabled",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": false,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "disabled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "blocked",
+              "reason": "disabled"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [],
+            "next_before": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "enabled_without_opportunity",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [],
+            "next_before": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "first_free_choice",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "ready",
+              "reason": null
+            },
+            "next_opportunity": {
+              "id": "00000000-0000-0000-0000-000000000014",
+              "revision": 1,
+              "policy_revision": 1,
+              "source": "free_choice",
+              "activity_id": null,
+              "activity_revision": null,
+              "state": "scheduled",
+              "due_at": 1795420800
+            },
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [],
+            "next_before": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "future_activity",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "not_due"
+            },
+            "next_opportunity": {
+              "id": "00000000-0000-0000-0000-000000000014",
+              "revision": 1,
+              "policy_revision": 1,
+              "source": "activity",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "activity_revision": 1,
+              "state": "scheduled",
+              "due_at": 1795424400
+            },
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": {
+              "id": "00000000-0000-0000-0000-000000000014",
+              "revision": 1,
+              "policy_revision": 1,
+              "source": "activity",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "activity_revision": 1,
+              "state": "scheduled",
+              "due_at": 1795424400
+            },
+            "latest_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [],
+            "next_before": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "running",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "running",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "running",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "running",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": null,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "running",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": null,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "pending",
+            "text": null,
+            "choice": null,
+            "goal_completed": null,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "rest_without_next_check",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "completed",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": 1795420790,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "completed",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": 1795420790,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "completed",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": 1795420790,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "available",
+            "text": "[合成样例] 这次先到这里，文件和后续安排以各自记录为准。",
+            "choice": "rest",
+            "goal_completed": false,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "deferred_with_saved_time",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "not_due"
+            },
+            "next_opportunity": {
+              "id": "00000000-0000-0000-0000-000000000014",
+              "revision": 1,
+              "policy_revision": 1,
+              "source": "activity",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "activity_revision": 1,
+              "state": "scheduled",
+              "due_at": 1795424400
+            },
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": {
+              "id": "00000000-0000-0000-0000-000000000014",
+              "revision": 1,
+              "policy_revision": 1,
+              "source": "activity",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "activity_revision": 1,
+              "state": "scheduled",
+              "due_at": 1795424400
+            },
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "completed",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": 1795420790,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "completed",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": 1795420790,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "completed",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": 1795420790,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "available",
+            "text": "[合成样例] 这次先到这里，文件和后续安排以各自记录为准。",
+            "choice": "defer",
+            "goal_completed": false,
+            "next_check_at": 1795424400
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "finished_without_files",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "completed",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "completed",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "completed",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": 1795420790,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "completed",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": 1795420790,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "completed",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": 1795420790,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "available",
+            "text": "[合成样例] 这次先到这里，文件和后续安排以各自记录为准。",
+            "choice": "finish",
+            "goal_completed": true,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "private_files_and_draft",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "completed",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": 1795420790,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "completed",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": 1795420790,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "completed",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": 1795420790,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "available",
+            "text": "[合成样例] 这次先到这里，文件和后续安排以各自记录为准。",
+            "choice": "finish",
+            "goal_completed": true,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "available",
+            "files": [
+              {
+                "id": "00000000-0000-0000-0000-000000000028",
+                "filename": "synthetic-notes.md",
+                "size_bytes": 28,
+                "sha256": "2177e61d17f03ebbbdcd39d377782b334caa50a2f1307744e9f4f1e924f28f3f"
+              },
+              {
+                "id": "00000000-0000-0000-0000-000000000029",
+                "filename": "synthetic-table.csv",
+                "size_bytes": 23,
+                "sha256": "56d5b8f0108a9262d8587d0db2d5925b1ee4343430b73a7064690d3868e63acf"
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": [
+              {
+                "action_id": "00000000-0000-0000-0000-000000000032",
+                "kind": "work",
+                "state": "draft",
+                "content_id": "00000000-0000-0000-0000-00000000003c",
+                "revision": 1,
+                "updated_at": 1795420790,
+                "file_ids": [
+                  "00000000-0000-0000-0000-000000000028"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "authorized_publication",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "publish_authorized",
+                "kinds": [
+                  "work"
+                ],
+                "sources": [
+                  "activity_output"
+                ]
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "completed",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": 1795420790,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "completed",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": 1795420790,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "completed",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": 1795420790,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "available",
+            "text": "[合成样例] 这次先到这里，文件和后续安排以各自记录为准。",
+            "choice": "finish",
+            "goal_completed": true,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "available",
+            "files": [
+              {
+                "id": "00000000-0000-0000-0000-000000000028",
+                "filename": "synthetic-notes.md",
+                "size_bytes": 28,
+                "sha256": "2177e61d17f03ebbbdcd39d377782b334caa50a2f1307744e9f4f1e924f28f3f"
+              },
+              {
+                "id": "00000000-0000-0000-0000-000000000029",
+                "filename": "synthetic-table.csv",
+                "size_bytes": 23,
+                "sha256": "56d5b8f0108a9262d8587d0db2d5925b1ee4343430b73a7064690d3868e63acf"
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": [
+              {
+                "action_id": "00000000-0000-0000-0000-000000000032",
+                "kind": "work",
+                "state": "published",
+                "content_id": "00000000-0000-0000-0000-00000000003c",
+                "revision": 1,
+                "updated_at": 1795420790,
+                "file_ids": [
+                  "00000000-0000-0000-0000-000000000028"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "withdrawn_content_keeps_private_files",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "publish_authorized",
+                "kinds": [
+                  "work"
+                ],
+                "sources": [
+                  "activity_output"
+                ]
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "completed",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": 1795420790,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "completed",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": 1795420790,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "completed",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": 1795420790,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "available",
+            "text": "[合成样例] 这次先到这里，文件和后续安排以各自记录为准。",
+            "choice": "finish",
+            "goal_completed": true,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "available",
+            "files": [
+              {
+                "id": "00000000-0000-0000-0000-000000000028",
+                "filename": "synthetic-notes.md",
+                "size_bytes": 28,
+                "sha256": "2177e61d17f03ebbbdcd39d377782b334caa50a2f1307744e9f4f1e924f28f3f"
+              },
+              {
+                "id": "00000000-0000-0000-0000-000000000029",
+                "filename": "synthetic-table.csv",
+                "size_bytes": 23,
+                "sha256": "56d5b8f0108a9262d8587d0db2d5925b1ee4343430b73a7064690d3868e63acf"
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": [
+              {
+                "action_id": "00000000-0000-0000-0000-000000000032",
+                "kind": "work",
+                "state": "withdrawn",
+                "content_id": "00000000-0000-0000-0000-00000000003c",
+                "revision": 2,
+                "updated_at": 1795420790,
+                "file_ids": [
+                  "00000000-0000-0000-0000-000000000028"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "receipt_failure_keeps_other_sections",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "completed",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": 1795420790,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "completed",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": 1795420790,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "completed",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": 1795420790,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 503,
+          "body": {
+            "error": {
+              "code": "autonomous_unavailable",
+              "message": "[合成] 这部分暂时无法读取。"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "file_failure_keeps_receipt",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "completed",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": 1795420790,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "completed",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": 1795420790,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "completed",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": 1795420790,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "available",
+            "text": "[合成样例] 这次先到这里，文件和后续安排以各自记录为准。",
+            "choice": "rest",
+            "goal_completed": false,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 503,
+          "body": {
+            "error": {
+              "code": "autonomous_unavailable",
+              "message": "[合成] 这部分暂时无法读取。"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "service_fault_is_not_rest",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "faulted",
+              "reason": "last_start_failed"
+            },
+            "readiness": {
+              "state": "blocked",
+              "reason": "service_unavailable"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [],
+            "next_before": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "unknown_attempt_preserves_occupancy",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "needs_reconciliation",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "needs_reconciliation",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "needs_reconciliation",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": null,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "needs_reconciliation",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": null,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "pending",
+            "text": null,
+            "choice": null,
+            "goal_completed": null,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "pause_future_keeps_current_running",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 2,
+              "enabled": true,
+              "starts_paused": true,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "blocked",
+              "reason": "paused"
+            },
+            "next_opportunity": null,
+            "current_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "running",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "running",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "running",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": null,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "running",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": null,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "pending",
+            "text": null,
+            "choice": null,
+            "goal_completed": null,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/activities/control",
+          "status": 200,
+          "body": {
+            "operation_id": "00000000-0000-0000-0000-000000000046",
+            "action": "pause",
+            "policy_revision": 2,
+            "starts_paused": true,
+            "applied_at": 1795420800
+          },
+          "request_body": {
+            "action": "pause",
+            "expected_revision": 1
+          },
+          "headers": {
+            "Idempotency-Key": "00000000-0000-0000-0000-000000000046"
+          }
+        }
+      ]
+    },
+    {
+      "name": "stop_requested_is_not_confirmed",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "stopping",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "stopping",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "stopping",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": null,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "stopping",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": null,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "pending",
+            "text": null,
+            "choice": null,
+            "goal_completed": null,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/stop",
+          "status": 202,
+          "body": {
+            "operation_id": "00000000-0000-0000-0000-000000000046",
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "requested",
+            "requested_at": 1795420800,
+            "confirmed_at": null
+          },
+          "request_body": {
+            "expected_revision": 1
+          },
+          "headers": {
+            "Idempotency-Key": "00000000-0000-0000-0000-000000000046"
+          }
+        }
+      ]
+    },
+    {
+      "name": "stop_confirmed",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "cancelled",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": 1795420790,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "cancelled",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": 1795420790,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "cancelled",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": 1795420790,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "unavailable",
+            "text": null,
+            "choice": null,
+            "goal_completed": null,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/stop",
+          "status": 200,
+          "body": {
+            "operation_id": "00000000-0000-0000-0000-000000000046",
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "confirmed",
+            "requested_at": 1795420780,
+            "confirmed_at": 1795420790
+          },
+          "request_body": {
+            "expected_revision": 1
+          },
+          "headers": {
+            "Idempotency-Key": "00000000-0000-0000-0000-000000000046"
+          }
+        }
+      ]
+    },
+    {
+      "name": "independent_service_expiry",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420801,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "running",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "running",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420800,
+                "expires_at": 1795420860,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "running",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": null,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "running",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": null,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "pending",
+            "text": null,
+            "choice": null,
+            "goal_completed": null,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "all_execution_evidence_expired",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "granted"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/workspaces",
+          "status": 200,
+          "body": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420700,
+            "expires_at": 1795420799,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420700,
+              "expires_at": 1795420799,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": {
+              "observed_at": 1795420700,
+              "expires_at": 1795420799,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "running",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities",
+          "status": 200,
+          "body": {
+            "activities": [
+              {
+                "id": "00000000-0000-0000-0000-00000000000a",
+                "sequence": 1,
+                "revision": 1,
+                "title": "[合成样例] 整理一个小小的点子",
+                "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+                "state": "planned",
+                "created_at": 1795413600,
+                "updated_at": 1795420790
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-00000000000a",
+            "sequence": 1,
+            "revision": 1,
+            "title": "[合成样例] 整理一个小小的点子",
+            "summary": "[合成样例] 做到哪儿记到哪儿，也可以歇一会儿。",
+            "state": "planned",
+            "created_at": 1795413600,
+            "updated_at": 1795420790,
+            "description": "[合成样例] 这是测试材料，不是真实的活动成果。<script>不执行</script>",
+            "next_opportunity": null,
+            "latest_attempt": {
+              "observed_at": 1795420700,
+              "expires_at": 1795420799,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "running",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/00000000-0000-0000-0000-00000000000a/attempts",
+          "status": 200,
+          "body": {
+            "attempts": [
+              {
+                "observed_at": 1795420700,
+                "expires_at": 1795420799,
+                "id": "00000000-0000-0000-0000-00000000001e",
+                "sequence": 1,
+                "revision": 1,
+                "opportunity_id": "00000000-0000-0000-0000-000000000014",
+                "activity_id": "00000000-0000-0000-0000-00000000000a",
+                "state": "running",
+                "created_at": 1795420680,
+                "started_at": 1795420700,
+                "ended_at": null,
+                "deadline_at": 1795424300,
+                "failure_reason": null
+              }
+            ],
+            "next_before": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420700,
+            "expires_at": 1795420799,
+            "id": "00000000-0000-0000-0000-00000000001e",
+            "sequence": 1,
+            "revision": 1,
+            "opportunity_id": "00000000-0000-0000-0000-000000000014",
+            "activity_id": "00000000-0000-0000-0000-00000000000a",
+            "state": "running",
+            "created_at": 1795420680,
+            "started_at": 1795420700,
+            "ended_at": null,
+            "deadline_at": 1795424300,
+            "failure_reason": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/receipt",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "pending",
+            "text": null,
+            "choice": null,
+            "goal_completed": null,
+            "next_check_at": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/files",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "state": "none",
+            "files": []
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity-attempts/00000000-0000-0000-0000-00000000001e/publications",
+          "status": 200,
+          "body": {
+            "attempt_id": "00000000-0000-0000-0000-00000000001e",
+            "publications": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "access_revoked_then_old_response_arrives",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "denied"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 403,
+          "body": {
+            "error": {
+              "code": "autonomous_forbidden",
+              "message": "[合成] 这部分暂时无法读取。"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 200,
+          "body": {
+            "observed_at": 1795420800,
+            "expires_at": 1795420860,
+            "policy": {
+              "revision": 1,
+              "enabled": true,
+              "starts_paused": false,
+              "purpose": "[合成范围] 可以整理点子，也可以选择休息。",
+              "publication": {
+                "mode": "draft_only",
+                "kinds": [],
+                "sources": []
+              },
+              "updated_at": 1795413600
+            },
+            "service": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "state": "scheduled",
+              "reason": null
+            },
+            "readiness": {
+              "state": "waiting",
+              "reason": "no_opportunity"
+            },
+            "next_opportunity": null,
+            "current_attempt": {
+              "observed_at": 1795420800,
+              "expires_at": 1795420860,
+              "id": "00000000-0000-0000-0000-00000000001e",
+              "sequence": 1,
+              "revision": 1,
+              "opportunity_id": "00000000-0000-0000-0000-000000000014",
+              "activity_id": "00000000-0000-0000-0000-00000000000a",
+              "state": "running",
+              "created_at": 1795420680,
+              "started_at": 1795420700,
+              "ended_at": null,
+              "deadline_at": 1795424300,
+              "failure_reason": null
+            }
+          },
+          "delivery_phase": "late_response_from_previous_access"
+        }
+      ]
+    },
+    {
+      "name": "legacy_backend_missing_access_field",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 404,
+          "body": {
+            "error": {
+              "code": "not_found",
+              "message": "[合成] 这部分暂时无法读取。"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "backend_not_connected",
+      "responses": [
+        {
+          "method": "GET",
+          "path": "/api/auth/me",
+          "status": 200,
+          "body": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "handle": "visitor",
+            "display_name": "合成来访者",
+            "activity_access": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/activities/overview",
+          "status": 503,
+          "body": {
+            "error": {
+              "code": "autonomous_unavailable",
+              "message": "[合成] 这部分暂时无法读取。"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
