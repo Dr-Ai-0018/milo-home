@@ -92,6 +92,20 @@ const explanations: Record<string, string> = {
   note_not_found: '这条近况当前不可读取。',
   work_asset_not_found: '这份文件当前不在作品的公开版本中。',
   work_asset_unavailable: '这份公开文件暂时无法读取，请稍后重试。',
+  autonomous_unavailable: '自主活动接口当前暂时不可用，请稍后重试。',
+  autonomous_forbidden: '这个账号没有查看米洛手边事务的权限。',
+  activity_access_denied: '这个账号没有查看米洛手边事务的权限。',
+  activity_not_found: '没有找到这件事，或你已经没有查看权限。',
+  attempt_not_found: '没有找到这次尝试的记录，或你已经没有查看权限。',
+  activity_revision_conflict: '活动安排刚刚更新过，刷新确认后再试一次。',
+  activity_control_conflict: '后续安排的状态刚刚更新过，刷新确认后再试一次。',
+  attempt_stop_conflict: '这次尝试的状态已经变化，刷新看看最新结果。',
+  activity_not_active: '这次活动已结束或仍待核对，刷新看看最新结果。',
+  activity_stop_requested: '本次活动已经递出过停止请求，正在等待确认停稳。',
+  activity_file_not_found: '这份封存文件不存在或已不可读取。',
+  activity_files_unavailable: '这份封存文件暂时取不回来，请稍后再试。',
+  activity_download_busy: '文件打包或下载正忙，请稍后重试。',
+  needs_reconciliation: '上次执行或停止尚未完整核对，现有占用已按保护规则保留。',
   preview_read_only: '这是演示预览样本，暂不支持在这儿真正修改或叫停。',
 }
 
@@ -102,7 +116,7 @@ export function explain(error: unknown): string {
   return explanations[error.code] ?? '服务暂时不可用，请稍后重试。'
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   signal: AbortSignal,
   body?: unknown,

@@ -164,7 +164,15 @@ watch(
         交办
       </h1>
       <p>交给米洛去做的事，一件一张单子，每一步都盖章记下来。</p>
-      <p class="work-offline">交办先存好，做到哪一步，看单子上的记录。</p>
+      <p class="work-offline">
+        交办先存好，做到哪一步，看单子上的记录。
+        <RouterLink
+          v-if="session.activityAccess.value === 'granted'"
+          class="work-activities-shortcut"
+          to="/activities"
+          >去看看米洛手边的事 →</RouterLink
+        >
+      </p>
     </header>
     <PrivateGate
       below

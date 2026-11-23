@@ -1,6 +1,8 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
+import ActivitiesView from './views/ActivitiesView.vue'
+import ActivityDetailView from './views/ActivityDetailView.vue'
 import ChatView from './views/ChatView.vue'
 import HomeView from './views/HomeView.vue'
 import LetterView from './views/LetterView.vue'
@@ -85,6 +87,16 @@ const router = createRouter({
       meta: { title: '一张交办单 · 米洛在家', private: true },
     },
     {
+      path: '/activities',
+      component: ActivitiesView,
+      meta: { title: '手边的事 · 米洛在家', private: true },
+    },
+    {
+      path: '/activities/:id',
+      component: ActivityDetailView,
+      meta: { title: '一件事的记录 · 米洛在家', private: true },
+    },
+    {
       path: '/:pathMatch(.*)*',
       redirect: '/',
     },
@@ -94,7 +106,11 @@ const router = createRouter({
     // 聊天自己决定落在最新纸条还是页头。
     if (to.path === '/chat') return false
     const list =
-      to.path === '/letters' || to.path === '/work' || to.path === '/notes' || to.path === '/works'
+      to.path === '/letters' ||
+      to.path === '/work' ||
+      to.path === '/activities' ||
+      to.path === '/notes' ||
+      to.path === '/works'
     const remembered = list ? savedScrollPosition(to.fullPath) : undefined
     return { top: remembered ?? 0 }
   },

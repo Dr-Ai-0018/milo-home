@@ -1,10 +1,10 @@
 import { computed, ref, shallowRef } from 'vue'
 import { api, ApiFailure, explain } from '../api/client'
 import type { Conversation, Thread, User, Workspace } from '../api/client'
+import { createActivityAccess } from './useActivityAccess'
 import { useRunHistory } from './useRunHistory'
 
-// 书信与聊天共用的私密状态：一次登录、一个 thread 及其会话。
-// 只放内存，关掉或刷新页面就没了；站内跳转时保留，退出、登录失效或换账号时由 clear() 清空并中止在途请求。
+// 书信与聊天共用的私密内存状态：退出、失效或换号时由 clear() 清空并中止在途请求。
 const user = ref<User | null>(null)
 const thread = ref<Thread | null>(null)
 const conversations = ref<Conversation[]>([])
@@ -21,6 +21,14 @@ const workspaces = ref<Workspace[]>([])
 const identityState = ref<'checking' | 'anonymous' | 'signed-in' | 'unavailable'>('checking')
 const knownIdentity = shallowRef<User | null>(null)
 const workspaceState = ref<'checking' | 'ready' | 'unavailable'>('checking')
+const activity = createActivityAccess(
+  () => knownIdentity.value,
+  () => identityState.value,
+  signal,
+  fail,
+)
+const activityAccess = activity.access
+
 const homeAccess = computed(() => {
   if (identityState.value !== 'signed-in') return identityState.value
   if (workspaceState.value !== 'ready') return workspaceState.value
@@ -52,6 +60,7 @@ function clear() {
   pending = null
   checkingIdentity = null
   checkingHome = null
+  activity.reset()
   knownIdentity.value = null
   identityState.value = 'checking'
   workspaceState.value = 'checking'
@@ -94,12 +103,14 @@ function upsert(conversation: Conversation) {
 function confirmIdentity() {
   if (checkingIdentity) return checkingIdentity
   const own = signal()
+  const activityTicket = activity.capture()
   const task = api
     .me(own)
     .then((identity) => {
       if (own.aborted) return null
       if (knownIdentity.value && knownIdentity.value.id !== identity.id) clear()
       knownIdentity.value = identity
+      activity.observe(identity, activityTicket)
       identityState.value = 'signed-in'
       return identity
     })
@@ -127,7 +138,7 @@ async function refresh(initialThreads?: Thread[]) {
   const own = signal()
   const mine = ++directoryRead
   void runHistory.read()
-  void readWorkspaces().catch(() => null)
+  if (!initialThreads) void readWorkspaces().catch(() => null)
   try {
     const [threads, list] = await Promise.all([
       initialThreads ?? api.threads(own),
@@ -142,8 +153,7 @@ async function refresh(initialThreads?: Thread[]) {
   }
 }
 
-// 交办页自己确认一次权限：这里读不到要说出来，不能当成没有权限。
-// 回来时已经有更晚发出的读取，就返回 null：这份结论过时了，调用方要再读一次，不能拿它下判断。
+// 交办页确认工作区权限：失败不等同无权，迟到回应返回 null。
 async function readWorkspaces() {
   const own = signal()
   const mine = ++workspaceRead
@@ -194,10 +204,10 @@ async function identify() {
   try {
     const identity = await confirmIdentity()
     if (!identity || identity !== knownIdentity.value) return
-    // 确认时若换了账号，旧信号已取消；接下来的数据属于新账号。
     own = signal()
     loading.value = true
     user.value = identity
+    void readWorkspaces().catch(() => null)
     const threads = await api.threads(own)
     if (own.aborted) return
     thread.value = threads[0] ?? null
@@ -325,6 +335,11 @@ export function usePrivateSession() {
     runsKnown,
     runsLoading,
     runsProblem,
+    knownIdentity,
+    identityState,
+    activityAccess,
+    activitySignal: activity.signal,
+    failActivity: activity.fail,
     homeAccess,
     refreshHomeAccess,
     checked,
