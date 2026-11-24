@@ -8,6 +8,7 @@ import {
   shouldWaitForScheduled,
 } from '../utils/activity'
 import type { ConversationStatusView } from '../utils/activity'
+import { conversationDecisionFingerprint } from '../utils/noncompulsory'
 import { useActivity } from './useActivity'
 import { useChatPolling } from './useChatPolling'
 import { usePrivateScope } from './usePrivateScope'
@@ -19,8 +20,9 @@ const MAX_SCHEDULED_WAIT_TICKS = 15
 // 书信只在确认有处理、或有真实待回/到点回访且持续服务证据有效时有限跟读；读完、停用、阻断、暂缓或休息后收口。
 export function useLetterFollowing(
   letterId: () => string | null,
-  catchUp: () => Promise<void>,
+  catchUp: (pages?: number, refreshDecisions?: boolean) => Promise<void>,
   behind: Ref<boolean>,
+  refreshLatest?: () => Promise<void>,
 ) {
   const session = usePrivateSession()
   const scope = usePrivateScope(letterId)
@@ -42,6 +44,7 @@ export function useLetterFollowing(
   const readFailed = ref(false)
   let deferred = false
   let idleWaitTicks = 0
+  let lastDecisionFingerprint: string | null = null
 
   function recordObservation() {
     readFailed.value = false
@@ -69,6 +72,13 @@ export function useLetterFollowing(
     } else if (queue?.reason === 'nothing_pending' && processing.value === 'idle') {
       hadNotableState.value = false
     }
+    const nextFingerprint = conversationDecisionFingerprint(replySummary.value, revisits.value)
+    const changed =
+      lastDecisionFingerprint !== null &&
+      nextFingerprint !== null &&
+      nextFingerprint !== lastDecisionFingerprint
+    if (nextFingerprint !== null) lastDecisionFingerprint = nextFingerprint
+    return changed
   }
 
   function needsFollowing() {
@@ -84,14 +94,16 @@ export function useLetterFollowing(
       await catchUp()
       if (!active() || document.hidden) return
       if (!(await read()) || !active() || document.hidden) return
-      recordObservation()
+      const decisionsChanged = recordObservation()
 
       if (inFlight(processing.value)) {
         idleWaitTicks = 0
+        if (decisionsChanged && refreshLatest) await refreshLatest()
         return
       }
       if (shouldWaitForScheduled(replyQueue.value, replyService.value, revisits.value)) {
         idleWaitTicks += 1
+        if (decisionsChanged && refreshLatest) await refreshLatest()
         if (idleWaitTicks <= MAX_SCHEDULED_WAIT_TICKS) return
       } else if (processing.value === 'unknown' && !replyQueue.value) {
         // 未知不是完成证据；有限轮次内继续核对，避免无限轮询。
@@ -99,7 +111,7 @@ export function useLetterFollowing(
         if (idleWaitTicks <= MAX_SCHEDULED_WAIT_TICKS) return
       }
 
-      await catchUp()
+      await catchUp(3, true)
       if (!active() || document.hidden || behind.value) return
     } catch (error) {
       if (!active()) return
@@ -128,6 +140,7 @@ export function useLetterFollowing(
     hadNotableState.value = false
     readFailed.value = false
     idleWaitTicks = 0
+    lastDecisionFingerprint = null
     polling.stop()
     forget()
   }
@@ -143,9 +156,10 @@ export function useLetterFollowing(
     }
     deferred = false
     checking.value = true
+    let decisionsChanged = false
     try {
       if (!(await read()) || !active()) return
-      recordObservation()
+      decisionsChanged = recordObservation()
     } catch (error) {
       if (!active()) return
       lose()
@@ -158,6 +172,18 @@ export function useLetterFollowing(
     if (document.hidden) {
       deferred = true
       return
+    }
+    if (decisionsChanged && refreshLatest) {
+      try {
+        await refreshLatest()
+      } catch (error) {
+        if (!active()) return
+        if (error instanceof ApiFailure && error.status === 401) {
+          session.fail(error, own)
+          return
+        }
+      }
+      if (!active() || document.hidden) return
     }
     if (needsFollowing()) {
       if (!following.value) {

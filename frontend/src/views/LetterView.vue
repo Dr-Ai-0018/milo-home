@@ -39,6 +39,7 @@ const {
   load,
   earlier,
   catchUp,
+  refreshLatest,
   post,
   report,
 } = useConversation(letterId)
@@ -47,6 +48,7 @@ const { status, connectionLine, checking, canRecheck, check } = useLetterFollowi
   letterId,
   catchUp,
   behind,
+  refreshLatest,
 )
 
 async function recheckStatus() {

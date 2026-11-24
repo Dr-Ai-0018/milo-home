@@ -15,6 +15,7 @@ import { useConversation } from '../composables/useConversation'
 import { usePrivateScope } from '../composables/usePrivateScope'
 import { usePrivateSession } from '../composables/usePrivateSession'
 import { describeConversationStatus, emptyConversationStatus } from '../utils/activity'
+import { conversationDecisionFingerprint } from '../utils/noncompulsory'
 import '../styles/chat.css'
 
 const session = usePrivateSession()
@@ -25,8 +26,19 @@ const openProblem = ref('')
 const refreshing = ref(false)
 const scope = usePrivateScope(() => chatId.value)
 
-const { messages, loading, settled, hasEarlier, behind, problem, earlier, catchUp, post, report } =
-  useConversation(() => chatId.value)
+const {
+  messages,
+  loading,
+  settled,
+  hasEarlier,
+  behind,
+  problem,
+  earlier,
+  catchUp,
+  refreshLatest,
+  post,
+  report,
+} = useConversation(() => chatId.value)
 const {
   processing,
   latestReply,
@@ -45,6 +57,8 @@ const outbox = useChatOutbox(post, (error) => session.fail(error))
 
 // 首次打开读最新一页，落到最新的纸条；之后只在本来就看着末尾时跟到底。更早的往上翻再读。
 let landed: string | null = null
+let lastDecisionFingerprint: string | null = null
+let forceDecisionRefresh = false
 // 第一次进来、内存里还没有纸条时，读完再一次摆出来，不先画顶部再跳到底。
 const gathering = ref(false)
 const slips = ref<InstanceType<typeof ChatSlips> | null>(null)
@@ -60,13 +74,15 @@ async function tick() {
   const active = scope.capture()
   const inactive = () => !active() || document.hidden
   if (inactive()) return
+  const first = landed !== id
+  const shouldRefreshDecisions = first || forceDecisionRefresh
+  forceDecisionRefresh = false
   try {
-    const first = landed !== id
     const finishRead = viewport.prepareRead(first)
     const before = messages.value.length
     gathering.value = first && !before
     try {
-      await catchUp()
+      await catchUp(3, shouldRefreshDecisions)
     } finally {
       gathering.value = false
     }
@@ -95,6 +111,15 @@ async function tick() {
   if (inactive()) return
   try {
     await readActivity()
+    if (inactive()) return
+    const nextFingerprint = conversationDecisionFingerprint(replySummary.value, revisits.value)
+    const decisionsChanged =
+      !shouldRefreshDecisions &&
+      lastDecisionFingerprint !== null &&
+      nextFingerprint !== null &&
+      nextFingerprint !== lastDecisionFingerprint
+    if (nextFingerprint !== null) lastDecisionFingerprint = nextFingerprint
+    if (decisionsChanged) await refreshLatest()
   } catch (error) {
     if (inactive()) return
     lose()
@@ -138,6 +163,9 @@ watch(
       polling.stop()
       outbox.clear()
       forget()
+      landed = null
+      lastDecisionFingerprint = null
+      forceDecisionRefresh = false
       chatId.value = null
     }
   },
@@ -149,8 +177,12 @@ async function refresh() {
   const own = session.signal()
   refreshing.value = true
   try {
-    if (chatId.value) await polling.retry()
-    else await open()
+    if (chatId.value) {
+      forceDecisionRefresh = true
+      await polling.retry()
+    } else {
+      await open()
+    }
   } finally {
     if (!own.aborted) refreshing.value = false
   }

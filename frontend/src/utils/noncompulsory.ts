@@ -2,6 +2,7 @@ import type {
   ConversationMessage,
   MessageDecision,
   Reception,
+  ReplySummary,
   Revisit,
   RevisitSummary,
 } from '../api/client'
@@ -169,11 +170,36 @@ export function coveredVisitorIds(messages: readonly ConversationMessage[]): Set
 }
 
 // 判定单条来访者消息的真实决定状态：有新字段绝不退回猜测；旧后端缺失/null 时保留旧兼容语义。
+// 若旧缓存仍停在 unprocessed / deferred，但当前已读记录中已有米洛回信明确覆盖此消息 ID，
+// 优先按已回呈现，避免下面已显示对应回信、上面却仍挂着「还在等回信」的自相矛盾。
 export function effectiveMessageState(
   message: ConversationMessage,
   coveredIds: ReadonlySet<string>,
 ): EffectiveMessageState {
   const decision: MessageDecision | null | undefined = message.reply_decision
-  if (decision) return decision.state
+  if (decision) {
+    if (
+      (decision.state === 'unprocessed' || decision.state === 'deferred') &&
+      coveredIds.has(message.id)
+    ) {
+      return 'replied'
+    }
+    return decision.state
+  }
   return coveredIds.has(message.id) ? 'legacy_replied' : 'legacy_unreplied'
+}
+
+// 生成全会话回信与回访汇总的紧凑指纹：用于识别不产生新消息的决定变更（已收下、暂缓、回访变化）。
+export function conversationDecisionFingerprint(
+  summary: ReplySummary | null | undefined,
+  revisits: RevisitSummary | null | undefined,
+): string | null {
+  if (!summary && !revisits) return null
+  const s = summary
+    ? `${summary.unprocessed_count}:${summary.replied_count}:${summary.no_reply_count}:${summary.deferred_count}:${summary.unknown_count}`
+    : '-'
+  const r = revisits
+    ? `${revisits.pending_count}:${revisits.ready_count}:${revisits.active_count}:${revisits.blocked_count}:${revisits.reconciliation_count}:${revisits.next_due_at ?? ''}`
+    : '-'
+  return `${s}|${r}`
 }

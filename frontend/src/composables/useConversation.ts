@@ -1,10 +1,55 @@
 import { ref, watch } from 'vue'
 import { api, ApiFailure, explain } from '../api/client'
-import type { ConversationMessage, ConversationPage } from '../api/client'
+import type { ConversationMessage, ConversationPage, MessageDecision, Revisit } from '../api/client'
 import { usePrivateSession } from './usePrivateSession'
 import { usePrivateScope } from './usePrivateScope'
 
 const PAGE = 100
+
+function sameStringArray(
+  a: readonly string[] | null | undefined,
+  b: readonly string[] | null | undefined,
+) {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  return a.every((value, index) => value === b[index])
+}
+
+function sameRevisit(a: Revisit | null | undefined, b: Revisit | null | undefined) {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    a.id === b.id &&
+    a.revision === b.revision &&
+    a.state === b.state &&
+    a.due_at === b.due_at &&
+    a.updated_at === b.updated_at &&
+    a.blocked_reason === b.blocked_reason
+  )
+}
+
+function sameDecision(
+  a: MessageDecision | null | undefined,
+  b: MessageDecision | null | undefined,
+) {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    a.state === b.state &&
+    a.revision === b.revision &&
+    a.decided_at === b.decided_at &&
+    a.reply_id === b.reply_id &&
+    sameRevisit(a.revisit, b.revisit)
+  )
+}
+
+function messageChanged(previous: ConversationMessage, incoming: ConversationMessage) {
+  return (
+    previous.in_reply_to !== incoming.in_reply_to ||
+    !sameStringArray(previous.reply_to_ids, incoming.reply_to_ids) ||
+    !sameDecision(previous.reply_decision, incoming.reply_decision)
+  )
+}
 
 // 读过的会话留在内存里，再打开时先原样摆出来，只补读后面新增的；退出或失效时随私密状态清空。
 interface Kept {
@@ -61,11 +106,29 @@ export function useConversation(conversationId: () => string | null) {
   }
 
   // 各个方向读到的页都按 sequence 排成阅读顺序；刚发出的信先按服务器返回并入。
+  // 已在内存里的消息若服务端返回了更新后的决定或关联，按 ID 就地刷新，不留过期状态。
   function merge(incoming: ConversationMessage[]) {
-    const seen = new Set(messages.value.map((message) => message.id))
-    const fresh = incoming.filter((message) => !seen.has(message.id))
-    if (!fresh.length) return
-    messages.value = [...messages.value, ...fresh].sort((a, b) => a.sequence - b.sequence)
+    if (!incoming.length) return
+    const byId = new Map<string, number>()
+    messages.value.forEach((message, index) => byId.set(message.id, index))
+    let changed = false
+    let added = false
+    const next = [...messages.value]
+    for (const message of incoming) {
+      const index = byId.get(message.id)
+      if (index === undefined) {
+        byId.set(message.id, next.length)
+        next.push(message)
+        changed = true
+        added = true
+      } else if (messageChanged(next[index]!, message)) {
+        next[index] = message
+        changed = true
+      }
+    }
+    if (!changed) return
+    if (added) next.sort((a, b) => a.sequence - b.sequence)
+    messages.value = next
   }
 
   async function fetchPage(
@@ -85,10 +148,13 @@ export function useConversation(conversationId: () => string | null) {
   async function readLatest(id: string, active: () => boolean) {
     const page = await fetchPage((own) => api.latestMessages(id, own), active)
     if (!page) return
+    const shouldInitBefore = !settled.value || before === null
     merge(page.messages)
     after = Math.max(after, page.next_after)
-    before = page.next_before
-    hasEarlier.value = page.has_more_before
+    if (shouldInitBefore) {
+      before = page.next_before
+      hasEarlier.value = page.has_more_before
+    }
     behind.value = false
     settled.value = true
     keep(id)
@@ -96,12 +162,13 @@ export function useConversation(conversationId: () => string | null) {
 
   async function readAfter(id: string, active: () => boolean) {
     const page = await fetchPage((own) => api.conversationMessages(id, after, own), active)
-    if (!page) return 0
+    if (!page) return { count: 0, hasMilo: false }
+    const hasMilo = page.messages.some((message) => message.role === 'milo')
     merge(page.messages)
     if (page.messages.length) after = Math.max(after, page.next_after)
     behind.value = page.messages.length === PAGE
     keep(id)
-    return page.messages.length
+    return { count: page.messages.length, hasMilo }
   }
 
   // 登录失效交给共享状态清空；其他错误只留在本会话旁边。
@@ -127,13 +194,13 @@ export function useConversation(conversationId: () => string | null) {
     }
   }
 
-  // 打开会话：读过的先摆出来再悄悄补读新增的；没读过就读最新一页。
+  // 打开会话：读过的先摆出来再悄悄补读新增并刷新最新一页决定；没读过就读最新一页。
   const load = async () => {
     reset()
     const id = conversationId()
     if (!id || !kept.has(id)) return run(readLatest)
     try {
-      await catchUp()
+      await catchUp(3, true)
     } catch (error) {
       report(error)
     }
@@ -160,9 +227,24 @@ export function useConversation(conversationId: () => string | null) {
     return true
   }
 
+  // 刷新最新一页已有消息的决定与回访状态；不破坏已往前展开的 before / hasEarlier 游标。
+  async function refreshLatest() {
+    const id = conversationId()
+    if (!id) return
+    const active = scope.capture()
+    if (document.hidden || !active()) return
+    if (!settled.value) {
+      await readLatest(id, active)
+      return
+    }
+    if (behind.value) return
+    await readLatest(id, active)
+  }
+
   // 增量补读：还没读到最新页时先读最新页；之后每轮最多三页往后补，用于前台刷新。
+  // 收到米洛新回信或调用方要求核对决定时，顺手刷新最新一页以同步已有消息的 reply_decision。
   // 出错时抛给调用方决定是否退避。
-  async function catchUp(pages = 3) {
+  async function catchUp(pages = 3, refreshDecisions = false) {
     const id = conversationId()
     if (!id) return
     const active = scope.capture()
@@ -170,8 +252,14 @@ export function useConversation(conversationId: () => string | null) {
       if (!document.hidden) await readLatest(id, active)
       return
     }
+    let gotMilo = false
     for (let page = 0; page < pages && !document.hidden && active(); page += 1) {
-      if ((await readAfter(id, active)) < PAGE) break
+      const result = await readAfter(id, active)
+      if (result.hasMilo) gotMilo = true
+      if (result.count < PAGE) break
+    }
+    if ((gotMilo || refreshDecisions) && !behind.value && !document.hidden && active()) {
+      await readLatest(id, active)
     }
   }
 
@@ -213,6 +301,7 @@ export function useConversation(conversationId: () => string | null) {
     load,
     earlier,
     catchUp,
+    refreshLatest,
     post,
     report,
   }
