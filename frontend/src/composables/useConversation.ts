@@ -78,6 +78,7 @@ export function useConversation(conversationId: () => string | null) {
   const problem = ref('')
   let after = 0
   let before: number | null = null
+  let decisionsNeedRefresh = false
 
   function reset() {
     scope.invalidate()
@@ -91,6 +92,7 @@ export function useConversation(conversationId: () => string | null) {
     behind.value = entry?.behind ?? false
     after = entry?.after ?? 0
     before = entry?.before ?? null
+    decisionsNeedRefresh = false
   }
 
   // 还没读到最新页时不留底，免得下次打开把半截记录当成读全了。
@@ -158,6 +160,38 @@ export function useConversation(conversationId: () => string | null) {
     behind.value = false
     settled.value = true
     keep(id)
+    return page
+  }
+
+  // 最新页以外，已展开但尚未收尾的旧消息也可能刚被收下或改约回访。
+  // 仅核对这些已读范围，不改分页游标，不为未展开的历史补读。
+  async function syncDecisions(id: string, active: () => boolean) {
+    const latest = await readLatest(id, active)
+    if (!latest) return
+    const oldest = latest.next_before
+    if (oldest !== null) {
+      const pending = messages.value.filter(
+        (message) =>
+          message.sequence < oldest &&
+          (message.reply_decision?.state === 'unprocessed' ||
+            message.reply_decision?.state === 'deferred'),
+      )
+      let through = -1
+      for (const message of pending) {
+        if (message.sequence <= through) continue
+        if (document.hidden || !active()) return
+        const page = await fetchPage(
+          (own) => api.conversationMessages(id, message.sequence - 1, own),
+          active,
+        )
+        if (!page) return
+        merge(page.messages)
+        through = page.next_after
+        keep(id)
+      }
+    }
+    decisionsNeedRefresh = false
+    problem.value = ''
   }
 
   async function readAfter(id: string, active: () => boolean) {
@@ -198,7 +232,7 @@ export function useConversation(conversationId: () => string | null) {
   const load = async () => {
     reset()
     const id = conversationId()
-    if (!id || !kept.has(id)) return run(readLatest)
+    if (!id || !kept.has(id)) return run(syncDecisions)
     try {
       await catchUp(3, true)
     } catch (error) {
@@ -227,18 +261,20 @@ export function useConversation(conversationId: () => string | null) {
     return true
   }
 
-  // 刷新最新一页已有消息的决定与回访状态；不破坏已往前展开的 before / hasEarlier 游标。
+  // 刷新最新页及已读旧信的未收尾决定；失败留待下次核对，不破坏历史游标。
   async function refreshLatest() {
     const id = conversationId()
     if (!id) return
     const active = scope.capture()
     if (document.hidden || !active()) return
-    if (!settled.value) {
-      await readLatest(id, active)
-      return
-    }
+    decisionsNeedRefresh = true
     if (behind.value) return
-    await readLatest(id, active)
+    try {
+      await syncDecisions(id, active)
+    } catch (error) {
+      if (active()) report(error)
+      throw error
+    }
   }
 
   // 增量补读：还没读到最新页时先读最新页；之后每轮最多三页往后补，用于前台刷新。
@@ -248,18 +284,18 @@ export function useConversation(conversationId: () => string | null) {
     const id = conversationId()
     if (!id) return
     const active = scope.capture()
+    if (refreshDecisions) decisionsNeedRefresh = true
     if (!settled.value) {
-      if (!document.hidden) await readLatest(id, active)
+      if (!document.hidden) await syncDecisions(id, active)
       return
     }
-    let gotMilo = false
     for (let page = 0; page < pages && !document.hidden && active(); page += 1) {
       const result = await readAfter(id, active)
-      if (result.hasMilo) gotMilo = true
+      if (result.hasMilo) decisionsNeedRefresh = true
       if (result.count < PAGE) break
     }
-    if ((gotMilo || refreshDecisions) && !behind.value && !document.hidden && active()) {
-      await readLatest(id, active)
+    if (decisionsNeedRefresh && !behind.value && !document.hidden && active()) {
+      await syncDecisions(id, active)
     }
   }
 
