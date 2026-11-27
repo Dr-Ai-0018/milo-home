@@ -23,6 +23,14 @@ class NativeRevisitContext(BaseModel):
         return self
 
 
+class HistoricalReplyContext(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    permit_id: UUID
+    original_run_id: UUID
+    evidence_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class NativeMessageScope(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -38,6 +46,7 @@ class NativeMessageScope(BaseModel):
 
     revisit: NativeRevisitContext | None = None
     continuation_from: UUID | None = None
+    historical_reply: HistoricalReplyContext | None = None
 
     @model_serializer(mode="wrap")
     def compatible_encoding(self, handler):
@@ -46,10 +55,19 @@ class NativeMessageScope(BaseModel):
             value.pop("revisit", None)
         if self.continuation_from is None:
             value.pop("continuation_from", None)
+        if self.historical_reply is None:
+            value.pop("historical_reply", None)
         return value
 
     @model_validator(mode="after")
     def unique_inputs(self):
+        if self.historical_reply is not None and (
+            self.continuation_from is not None
+            or self.revisit is not None
+            or len(self.message_ids) != 1
+            or self.historical_reply.original_run_id == self.run_id
+        ):
+            raise ValueError("A historical reply needs one original input and a distinct new run")
         if self.continuation_from is not None and (
             self.continuation_from == self.run_id or self.revisit is not None
         ):

@@ -45,7 +45,7 @@ def native_evidence_summary(home, files, journal, budget):
                 sqlite3.connect(snapshot.as_uri() + "?mode=ro&immutable=1", uri=True)
             ) as db:
                 db.row_factory = sqlite3.Row
-                versions = {1} if name == "native-session-policy.sqlite3" else {1, 2}
+                versions = {1} if name == "native-session-policy.sqlite3" else {1, 2, 3}
                 if db.execute("PRAGMA user_version").fetchone()[0] not in versions:
                     raise ValueError("Unsupported native evidence schema")
                 if db.execute("PRAGMA foreign_key_check").fetchone():
@@ -119,4 +119,20 @@ def _message_summary(db, journal, policy):
             and events[-1].stop_confirmed is True
             and any(event.kind == "terminal" for event in events)
         )
-    return {"deliveries": count, "without_complete_terminal_and_stop": unresolved}
+    summary = {"deliveries": count, "without_complete_terminal_and_stop": unresolved}
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 3:
+        from .historical_reply_permits import _read
+
+        permits = 0
+        for row in db.execute("SELECT permit_id FROM historical_reply_permits ORDER BY permit_id"):
+            permit = _read(db, "permit_id", row[0])
+            if (
+                permit["owner_id"] != journal.business_binding().owner_id
+                or permit["policy_digest"] not in policy["revision_digests"]
+                or permit["baseline_fingerprint"] != journal.fingerprint()
+                or permit["native_thread_id"] != journal.binding().thread_id
+            ):
+                raise ValueError("Historical permit differs from its original native binding")
+            permits += 1
+        summary["historical_reply_permits"] = permits
+    return summary

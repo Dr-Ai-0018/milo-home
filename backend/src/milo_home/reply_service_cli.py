@@ -37,6 +37,26 @@ def add_commands(commands):
     continuation.add_argument("--timeout", type=int, default=3600)
     continuation.add_argument("--confirm-stop", action="store_true", required=True)
     continuation.add_argument("--execute", action="store_true", required=True)
+    for name in ("inspect-historical", "compensate"):
+        historical = actions.add_parser(
+            name,
+            help="核对旧隔离悬信证据"
+            if name == "inspect-historical"
+            else "一次许可原生补回旧隔离悬信",
+        )
+        historical.add_argument("--owner", type=UUID, required=True)
+        historical.add_argument("--run", type=UUID, required=True)
+        historical.add_argument("--message", type=UUID, required=True)
+        historical.add_argument("--native-home", type=Path, required=True)
+        historical.add_argument("--credential-file", type=Path, required=True)
+        historical.add_argument("--profile", type=Path)
+        historical.add_argument("--model")
+        historical.add_argument("--timeout", type=int, default=3600)
+        if name == "compensate":
+            historical.add_argument("--key", type=UUID, required=True)
+            historical.add_argument("--evidence-sha256", required=True)
+            historical.add_argument("--confirm-unpublished", action="store_true", required=True)
+            historical.add_argument("--execute", action="store_true", required=True)
     for name, help_ in [
         ("stop", "只请求停止本账号原回信，不关闭交办"),
         ("replay", "确认执行组停止后，只补原有效结果，不重调模型"),
@@ -78,7 +98,12 @@ def handle_execution(database, runtime, args):
     from .scheduler_cli import StopRequest, stop_signals
 
     owner = str(args.owner)
-    if args.reply_service_action in {"take-next", "continue"}:
+    if args.reply_service_action in {"take-next", "continue", "inspect-historical", "compensate"}:
+        historical = None
+        if args.reply_service_action in {"inspect-historical", "compensate"}:
+            historical = {"original_id": str(args.run), "message_id": str(args.message)}
+            if args.reply_service_action == "compensate":
+                historical.update(permit_id=str(args.key), evidence_digest=args.evidence_sha256)
         stop = StopRequest()
         with stop_signals(stop):
             report = run_once(
@@ -94,6 +119,7 @@ def handle_execution(database, runtime, args):
                 continuation_from=str(args.run)
                 if args.reply_service_action == "continue"
                 else None,
+                historical_reply=historical,
             )
     elif args.reply_service_action == "stop":
         report = request_stop(database, owner, str(args.run))

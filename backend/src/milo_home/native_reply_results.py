@@ -35,6 +35,19 @@ def final_result(journal, stream_id, scope, turn_id, *, policy=None):
         version=version,
         revisit_source_ids=scope.revisit.source_ids if scope.revisit else (),
     )
+    if scope.historical_reply is not None:
+        from .reply_choice_result import ReplyChoice, ReplyChoiceResult
+
+        if (
+            not isinstance(result, ReplyChoiceResult)
+            or len(result.decisions) != 1
+            or not isinstance(result.decisions[0], ReplyChoice)
+            or result.revisits
+            or result.reception is not None
+        ):
+            raise ValueError(
+                "Historical compensation requires one real reply without new arrangements"
+            )
     if policy is not None and not all(policy.permits(body) for body in published_bodies(result)):
         raise ValueError("Native reply result cannot be safely published")
     return result

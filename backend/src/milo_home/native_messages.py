@@ -54,6 +54,10 @@ class NativeMessageStore:
                 native_message_capacity.require_capacity(connection)
                 return
             native_message_capacity.require_capacity(connection, additional=1)
+            if scope.historical_reply is not None:
+                from .historical_reply_permits import require_permit
+
+                require_permit(connection, scope)
             if scope.continuation_from is not None:
                 from .native_continuation_evidence import claim_continuation
 
@@ -143,6 +147,10 @@ class NativeMessageStore:
             from .native_continuation_evidence import require_original
 
             require_original(self, connection, scope)
+        if scope.historical_reply is not None:
+            from .historical_reply_permits import require_permit
+
+            require_permit(connection, scope)
         if scope.revisit is not None:
             if connection.execute("PRAGMA user_version").fetchone()[0] < 2:
                 raise ProtocolError("Native revisit routing evidence is missing")
@@ -312,7 +320,13 @@ class NativeMessageStore:
                         "BEGIN SELECT RAISE(ABORT,'Native revisit is immutable'); END"
                     )
                 connection.execute("PRAGMA user_version=2")
-            elif version not in {1, 2}:
+                version = 2
+            if version == 2 and write:
+                from .historical_reply_permits import migrate
+
+                migrate(connection)
+                connection.execute("PRAGMA user_version=3")
+            elif version not in {1, 2, 3}:
                 raise ProtocolError("Native message ledger registration is incomplete")
             yield connection
             connection.commit()

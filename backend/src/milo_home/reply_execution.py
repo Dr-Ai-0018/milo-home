@@ -27,9 +27,11 @@ def run_once(
     model=None,
     native_home=None,
     continuation_from=None,
+    historical_reply=None,
 ):
     if type(seconds) is not int or not 1 <= seconds <= 3600:
         raise ValueError("Reply timeout must be 1–3600 seconds")
+    inspecting = historical_reply is not None and historical_reply.get("permit_id") is None
     services = AutomaticServices(database, clock)
     with database.snapshot() as connection:
         entry = require_entry(connection, "reply", owner)
@@ -37,8 +39,11 @@ def run_once(
     if native_required:
         services.fault("reply", owner, "configuration_error")
         raise ValueError("Revisit-enabled service requires the configured native conversation")
-    services.observe("reply", owner, timer_active=timer_active(entry["timer_unit"]))
-    if not entry["enabled"] or (entry["fault_code"] and continuation_from is None):
+    if not inspecting:
+        services.observe("reply", owner, timer_active=timer_active(entry["timer_unit"]))
+    if not entry["enabled"] or (
+        entry["fault_code"] and continuation_from is None and historical_reply is None
+    ):
         return {"outcome": "service_disabled_or_faulted"}
     try:
         config = NewawzConfig.load(profile)
@@ -48,7 +53,8 @@ def run_once(
             raise ValueError("An explicit credential file is required")
         credential = load_credential(config, credential_file)
     except (OSError, ValueError):
-        services.fault("reply", owner, "configuration_error")
+        if not inspecting:
+            services.fault("reply", owner, "configuration_error")
         raise ValueError("Independent reply configuration or credential is invalid") from None
     next_observation = [time.monotonic() + 15]
 
@@ -78,14 +84,10 @@ def run_once(
             progress=progress,
             **selection,
         )
-        if continuation_from is not None:
-            from .native_reply_continuation import continue_reply
-
-            if native_home is None:
-                raise ValueError("An explicit continuation requires the original native home")
-            return continue_reply(worker, continuation_from, seconds)
-        return worker.take_next(seconds)
+        return run_selected(worker, seconds, native_home, continuation_from, historical_reply)
     except ApiError as error:
+        if inspecting:
+            raise
         with database.connect(write=True) as connection:
             mark_uncertain(connection, owner, int(clock()))
         code = (
@@ -95,7 +97,9 @@ def run_once(
         )
         services.fault("reply", owner, code)
         raise
-    except (OSError, ValueError, sqlite3.Error, ProtocolError):
+    except (OSError, ValueError, sqlite3.Error, ProtocolError) as error:
+        if inspecting or (historical_reply is not None and isinstance(error, ProtocolError)):
+            raise
         with database.snapshot() as connection:
             sealed = connection.execute(
                 "SELECT 1 FROM reply_execution_results JOIN runs ON runs.id="
@@ -104,3 +108,19 @@ def run_once(
         code = "configuration_error" if worker is None else "interrupted"
         services.fault("reply", owner, "publication_pending" if sealed else code)
         raise
+
+
+def run_selected(worker, seconds, native_home, continuation_from, historical_reply):
+    if continuation_from is not None:
+        from .native_reply_continuation import continue_reply
+
+        if native_home is None:
+            raise ValueError("An explicit continuation requires the original native home")
+        return continue_reply(worker, continuation_from, seconds)
+    if historical_reply is not None:
+        from .historical_reply import compensate
+
+        if native_home is None:
+            raise ValueError("Historical compensation requires the registered native home")
+        return compensate(worker, timeout=seconds, **historical_reply)
+    return worker.take_next(seconds)

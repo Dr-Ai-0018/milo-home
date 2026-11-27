@@ -46,6 +46,7 @@ class NativeReplyDelivery:
             input_digest=native_input_digest(self.prompt),
             revisit=self.snapshot.get("revisit"),
             continuation_from=self.snapshot.get("continuation_from"),
+            historical_reply=self.snapshot.get("historical_reply"),
         )
         self.links.claim(self.scope, lease=lease)
         rpc.record = self.record
@@ -75,6 +76,11 @@ class NativeReplyDelivery:
                 )
             }
         snapshot = self.store.snapshot(self.run_id, include_history=False)
+        from .historical_reply_permits import context, read_permit
+
+        permit = read_permit(self.links, run_id=self.run_id)
+        if permit is not None:
+            snapshot["historical_reply"] = context(permit).model_dump(mode="json")
         saved = self.links.inspect(self.run_id)
         if saved is not None and saved[0].continuation_from is not None:
             snapshot["continuation_from"] = str(saved[0].continuation_from)
