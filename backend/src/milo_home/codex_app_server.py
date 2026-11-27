@@ -24,6 +24,10 @@ BENIGN = {
     "item/commandExecution/outputDelta",
     "item/commandExecution/terminalInteraction",
     "item/fileChange/outputDelta",
+    "item/fileChange/patchUpdated",
+    "item/mcpToolCall/progress",
+    "item/plan/delta",
+    "serverRequest/resolved",
     "turn/diff/updated",
     "turn/plan/updated",
     "thread/compacted",
@@ -40,6 +44,19 @@ ITEMS = {
     "commandExecution",
     "fileChange",
     "contextCompaction",
+    "imageView",
+    "webSearch",
+    "mcpToolCall",
+    "dynamicToolCall",
+    "collabAgentToolCall",
+    "imageGeneration",
+    "plan",
+    "enteredReviewMode",
+    "exitedReviewMode",
+    "hookPrompt",
+    "functionCallOutput",
+    "subAgentActivity",
+    "sleep",
 }
 TERMINAL = {"completed", "failed", "interrupted"}
 
@@ -82,6 +99,7 @@ class MainConversation:
         self.starting = False
         self.terminal = None
         self.final_error_reported = False
+        self.image_views = {}
         rpc.on_notification = self._notification
 
     @property
@@ -150,6 +168,7 @@ class MainConversation:
         self.turn_id = None
         self.terminal = None
         self.final_error_reported = False
+        self.image_views = {}
         try:
             result = self.rpc.request(
                 "turn/start",
@@ -263,8 +282,15 @@ class MainConversation:
             self._turn_error(params)
             return
         if method in {"item/started", "item/completed"}:
-            if params.get("item", {}).get("type") not in ITEMS:
+            item = params.get("item", {})
+            if item.get("type") not in ITEMS:
                 raise ProtocolError("Unsupported execution item")
+            if params.get("turnId", self.turn_id) != self.turn_id:
+                raise ProtocolError("Unexpected execution item turn")
+            if item["type"] == "imageView":
+                self._image_view(method, params, item)
+            # Tool failure/decline belongs to the model's tool result. Only
+            # turn/completed can settle the turn; never read local image bytes here.
             return
         if method in {"turn/started", "turn/completed"}:
             turn = params.get("turn", {})
@@ -279,6 +305,25 @@ class MainConversation:
                 self._terminal(turn)
             return
         raise ProtocolError("Unsupported protocol event")
+
+    def _image_view(self, method, params, item):
+        identity, path = item.get("id"), item.get("path")
+        if (
+            params.get("threadId") != self.binding.thread_id
+            or self.turn_id is None
+            or params.get("turnId") != self.turn_id
+            or not isinstance(identity, str)
+            or not identity
+            or not isinstance(path, str)
+            or not path
+        ):
+            raise ProtocolError("Invalid image view identity or path")
+        if method == "item/started":
+            if identity in self.image_views:
+                raise ProtocolError("Repeated image view start")
+            self.image_views[identity] = path
+        elif self.image_views.pop(identity, None) != path:
+            raise ProtocolError("Image view completion differs from its start")
 
     def _turn_error(self, params):
         turn_id = params.get("turnId")

@@ -180,6 +180,26 @@ for line in sys.stdin:
         if scenario == "error-before-start":
             event("error", turnId=turn["id"], willRetry=False, error={"message": "synthetic"})
         event("turn/started", turn=turn)
+        if scenario.endswith("-image") or scenario.startswith("image-"):
+            image = {"type": "imageView", "id": "image-1", "path": "/synthetic/picture.png"}
+            event("item/started", turnId=turn["id"], item=image)
+            event("item/completed", turnId=turn["id"], item=image)
+            if scenario == "image-tool-failed":
+                event(
+                    "item/completed",
+                    turnId=turn["id"],
+                    item={
+                        "type": "commandExecution",
+                        "id": "failed-tool",
+                        "status": "failed",
+                        "exitCode": 1,
+                    },
+                )
+        if scenario == "auto-reply-protocol-failure":
+            send({"id": request["id"], "result": {"turn": turn}})
+            time.sleep(0.2)
+            event("item/started", turnId=turn["id"], item={"type": "futureExecutionTool"})
+            time.sleep(60)
         if scenario == "auto-reply-lost":
             time.sleep(60)
         if scenario == "auto-reply-wait":

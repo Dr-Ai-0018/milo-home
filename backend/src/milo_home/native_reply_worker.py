@@ -61,14 +61,13 @@ class NativeReplyWorker(ReplyWorker):
         except ApiError as error:
             if error.code != "reply_stop_requested":
                 raise
-        except (
-            OSError,
-            ValueError,
-            sqlite3.Error,
-            ProtocolError,
-            DeliveryUnknown,
-            RequestRejected,
-        ):
+        except (OSError, sqlite3.Error, ProtocolError, DeliveryUnknown, RequestRejected):
+            if live.closed is not True:
+                self.store.stop(run_id, "interrupted")
+            raise ApiError(
+                503, "needs_reconciliation", "原生协议或持久化故障，保留证据等待核对。"
+            ) from None
+        except ValueError:
             if live.closed is not True:
                 self.store.stop(run_id, "interrupted")
                 raise ApiError(
