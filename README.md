@@ -222,6 +222,8 @@ uv run --project backend --frozen milo-home backup-rehearse \
 
 ## 支持范围与已知边界
 
+原生图片读取与已接纳失败回信的显式续接见 [回信恢复说明](deploy/native-reply-continuation.md)。
+
 - 面向单实例个人站点设计，不提供多租户、网页后台编辑器、公开注册、富文本/CMS、站内搜索或应用 iframe 托管。
 - 基础网页与 API 可由普通用户运行；独立自动回信、受限工作执行器与 systemd 定时服务仅面向 Linux/systemd 运维场景，默认均不启用。
 - 浏览器自动化验证覆盖 Chromium 桌面（1440px）与窄屏（390px / 320px）及 `prefers-reduced-motion`；Safari / Firefox 与 iOS 真机输入法细节仍以实际使用核对为准。

@@ -54,15 +54,20 @@ class NativeMessageStore:
                 native_message_capacity.require_capacity(connection)
                 return
             native_message_capacity.require_capacity(connection, additional=1)
+            if scope.continuation_from is not None:
+                from .native_continuation_evidence import claim_continuation
+
+                claim_continuation(self, connection, scope)
             connection.execute(
                 "INSERT INTO deliveries VALUES (?,?,?)",
                 (str(scope.run_id), scope.encoded(), scope.digest),
             )
             try:
-                connection.executemany(
-                    "INSERT INTO messages VALUES (?,?)",
-                    [(str(identity), str(scope.run_id)) for identity in scope.message_ids],
-                )
+                if scope.continuation_from is None:
+                    connection.executemany(
+                        "INSERT INTO messages VALUES (?,?)",
+                        [(str(identity), str(scope.run_id)) for identity in scope.message_ids],
+                    )
                 if scope.revisit is not None:
                     connection.execute(
                         "INSERT INTO revisits VALUES (?,?,?)",
@@ -104,6 +109,17 @@ class NativeMessageStore:
         with self._connect() as connection:
             return self._read(connection, str(UUID(str(run_id))))
 
+    def successor(self, run_id):
+        if not self.path.exists():
+            self.inspect(run_id)
+            return None
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT run_id FROM deliveries WHERE json_extract(body,'$.continuation_from')=?",
+                (str(UUID(str(run_id))),),
+            ).fetchone()
+            return self._read(connection, row[0]) if row else None
+
     def _read(self, connection, run_id):
         row = connection.execute(
             "SELECT body,digest FROM deliveries WHERE run_id=?", (run_id,)
@@ -117,11 +133,16 @@ class NativeMessageStore:
         ids = {
             UUID(row[0])
             for row in connection.execute(
-                "SELECT message_id FROM messages WHERE run_id=?", (run_id,)
+                "SELECT message_id FROM messages WHERE run_id=?",
+                (str(scope.continuation_from or scope.run_id),),
             )
         }
         if ids != set(scope.message_ids):
             raise ProtocolError("Native message routing evidence differs")
+        if scope.continuation_from is not None:
+            from .native_continuation_evidence import require_original
+
+            require_original(self, connection, scope)
         if scope.revisit is not None:
             if connection.execute("PRAGMA user_version").fetchone()[0] < 2:
                 raise ProtocolError("Native revisit routing evidence is missing")

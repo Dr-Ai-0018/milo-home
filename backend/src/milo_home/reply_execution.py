@@ -26,6 +26,7 @@ def run_once(
     clock=time.time,
     model=None,
     native_home=None,
+    continuation_from=None,
 ):
     if type(seconds) is not int or not 1 <= seconds <= 3600:
         raise ValueError("Reply timeout must be 1–3600 seconds")
@@ -37,7 +38,7 @@ def run_once(
         services.fault("reply", owner, "configuration_error")
         raise ValueError("Revisit-enabled service requires the configured native conversation")
     services.observe("reply", owner, timer_active=timer_active(entry["timer_unit"]))
-    if not entry["enabled"] or entry["fault_code"]:
+    if not entry["enabled"] or (entry["fault_code"] and continuation_from is None):
         return {"outcome": "service_disabled_or_faulted"}
     try:
         config = NewawzConfig.load(profile)
@@ -77,6 +78,12 @@ def run_once(
             progress=progress,
             **selection,
         )
+        if continuation_from is not None:
+            from .native_reply_continuation import continue_reply
+
+            if native_home is None:
+                raise ValueError("An explicit continuation requires the original native home")
+            return continue_reply(worker, continuation_from, seconds)
         return worker.take_next(seconds)
     except ApiError as error:
         with database.connect(write=True) as connection:

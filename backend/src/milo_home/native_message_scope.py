@@ -37,16 +37,23 @@ class NativeMessageScope(BaseModel):
     input_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
 
     revisit: NativeRevisitContext | None = None
+    continuation_from: UUID | None = None
 
     @model_serializer(mode="wrap")
     def compatible_encoding(self, handler):
         value = handler(self)
         if self.revisit is None:
             value.pop("revisit", None)
+        if self.continuation_from is None:
+            value.pop("continuation_from", None)
         return value
 
     @model_validator(mode="after")
     def unique_inputs(self):
+        if self.continuation_from is not None and (
+            self.continuation_from == self.run_id or self.revisit is not None
+        ):
+            raise ValueError("A continuation must reference a distinct original delivery")
         if len(set(self.message_ids)) != len(self.message_ids):
             raise ValueError("Native inputs must be unique")
         sources = self.revisit.source_ids if self.revisit else ()

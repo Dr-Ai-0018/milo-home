@@ -45,6 +45,7 @@ class NativeReplyDelivery:
             message_ids=tuple(UUID(item["id"]) for item in self.snapshot["selected"]),
             input_digest=native_input_digest(self.prompt),
             revisit=self.snapshot.get("revisit"),
+            continuation_from=self.snapshot.get("continuation_from"),
         )
         self.links.claim(self.scope, lease=lease)
         rpc.record = self.record
@@ -74,6 +75,9 @@ class NativeReplyDelivery:
                 )
             }
         snapshot = self.store.snapshot(self.run_id, include_history=False)
+        saved = self.links.inspect(self.run_id)
+        if saved is not None and saved[0].continuation_from is not None:
+            snapshot["continuation_from"] = str(saved[0].continuation_from)
         if {item["id"] for item in snapshot["selected"]} != expected:
             raise ProtocolError("Saved native message batch changed")
         if snapshot["conversation_id"] != run["conversation_id"]:

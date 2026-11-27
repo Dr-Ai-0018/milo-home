@@ -27,6 +27,16 @@ def add_commands(commands):
     )
     once.add_argument("--timeout", type=int, default=3600)
     once.add_argument("--execute", action="store_true", required=True)
+    continuation = actions.add_parser("continue", help="显式续接已接纳且确认停止的失败回信")
+    continuation.add_argument("--owner", type=UUID, required=True)
+    continuation.add_argument("--run", type=UUID, required=True)
+    continuation.add_argument("--native-home", type=Path, required=True)
+    continuation.add_argument("--credential-file", type=Path)
+    continuation.add_argument("--profile", type=Path)
+    continuation.add_argument("--model")
+    continuation.add_argument("--timeout", type=int, default=3600)
+    continuation.add_argument("--confirm-stop", action="store_true", required=True)
+    continuation.add_argument("--execute", action="store_true", required=True)
     for name, help_ in [
         ("stop", "只请求停止本账号原回信，不关闭交办"),
         ("replay", "确认执行组停止后，只补原有效结果，不重调模型"),
@@ -40,7 +50,10 @@ def add_commands(commands):
 
 
 def handle(database, args, runtime=None):
-    if args.reply_service_action in {"check", "take-next"} and args.credential_file is None:
+    if (
+        args.reply_service_action in {"check", "take-next", "continue"}
+        and args.credential_file is None
+    ):
         raise ValueError("Registered reply service requires an explicit credential file")
     if args.reply_service_action != "check":
         handle_execution(database, runtime, args)
@@ -65,7 +78,7 @@ def handle_execution(database, runtime, args):
     from .scheduler_cli import StopRequest, stop_signals
 
     owner = str(args.owner)
-    if args.reply_service_action == "take-next":
+    if args.reply_service_action in {"take-next", "continue"}:
         stop = StopRequest()
         with stop_signals(stop):
             report = run_once(
@@ -78,6 +91,9 @@ def handle_execution(database, runtime, args):
                 stop,
                 model=args.model,
                 native_home=args.native_home,
+                continuation_from=str(args.run)
+                if args.reply_service_action == "continue"
+                else None,
             )
     elif args.reply_service_action == "stop":
         report = request_stop(database, owner, str(args.run))
