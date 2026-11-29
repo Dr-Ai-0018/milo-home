@@ -35,7 +35,7 @@ milo-home --config /etc/milo-home/site.toml --database-user SERVICE_ACCOUNT \
 
 执行仍受作息、暂停、共同预算、宿主锁、容量及原生审批约束。业务库只追加新的
 run、输入映射、正常许可与实际结果；不改原失败、旧attempts或原投递审计。
-业务schema保持35；私密 `native-message-links.sqlite3` 增量升至v3，新增不可变
+本能力不改变业务schema；私密 `native-message-links.sqlite3` 增量升至v3，新增不可变
 许可表，唯一约束原消息、来源run、新run及许可键。旧v1/v2记录保持原编码。
 
 先提交业务预约，再保存私密许可，最后才允许RPC；这是明确的跨库边界。
