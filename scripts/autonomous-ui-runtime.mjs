@@ -14,6 +14,7 @@ const { values } = parseArgs({
     out: { type: "string" },
     case: { type: "string", default: "core" },
     filter: { type: "string" },
+    dist: { type: "string" },
   },
 });
 if (
@@ -28,7 +29,11 @@ if (
 }
 const { chromium } = require(path.resolve(values.playwright));
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const dist = `${repo}/frontend/dist`;
+const dist = path.resolve(values.dist || `${repo}/frontend/dist`);
+assert.ok(
+  fs.existsSync(path.join(dist, "index.html")),
+  "A complete selected frontend build is required",
+);
 const output = path.resolve(values.out);
 fs.mkdirSync(output, { mode: 0o700 });
 const fixture = JSON.parse(

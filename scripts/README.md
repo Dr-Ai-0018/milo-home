@@ -39,3 +39,7 @@ python3 scripts/guard-command.py node scripts/verify_autonomous_ui.mjs \
 ```
 
 按风险选择`core`（返回、撤权迟到、局部503与焦点）、`controls`（丢回应原键核对与停止终态）、`lifecycle`（独立过期、尝试切换、资格撤权与窄屏）。`--filter NAME_PART`只补指定失败项；输出`results.json`及所选场景截图，不连接现站、调用模型或证明真实后端已联调。
+
+`--dist /absolute/build-directory`可选择独立的新构建目录，默认仍读`frontend/dist`；目录必须已有完整入口。需要保留旧产物时，可用`pnpm --dir frontend exec vite build --outDir /absolute/new-directory --emptyOutDir false`，再明确传该路径，不清空旧目录。
+
+`verify_activity_confirmation.mjs`沿同一参数入口检查总览／详情更换尝试后旧停止确认必须失效，以及390／320低动效下键盘展开／取消回焦、零误提交和确认实拍；`--filter replacement`或`--filter narrow`只补对应组。数据为合成API，不操作真实活动。

@@ -69,9 +69,9 @@ watch(
     currentAttemptInfo.value?.canStop ?? false,
     props.stopPending,
   ],
-  async ([, canStop, pending]) => {
+  async ([attemptId, canStop, pending], [previousAttemptId]) => {
     if (!confirmingStop.value) return
-    if (canStop && !pending) return
+    if (attemptId === previousAttemptId && canStop && !pending) return
     const focusedInside = !!stopConfirmEl.value?.contains(document.activeElement)
     confirmingStop.value = false
     if (!focusedInside) return

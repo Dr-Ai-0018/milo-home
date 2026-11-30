@@ -736,6 +736,7 @@
     "scripts/render-deployment.py",
     "scripts/test_check_structure.py",
     "scripts/test_guard_command.py",
+    "scripts/verify_activity_confirmation.mjs",
     "scripts/verify_autonomous_ui.mjs",
     "scripts/verify_maintenance_ui.py",
     "scripts/verify_public_notes_ui.py",

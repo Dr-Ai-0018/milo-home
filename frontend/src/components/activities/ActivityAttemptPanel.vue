@@ -59,9 +59,9 @@ const visiblePublications = computed(() => collapseRedundantPublications(props.p
 
 watch(
   () => [props.attempt.id, attemptInfo.value.canStop, props.stopPending],
-  async ([, canStop, pending]) => {
+  async ([attemptId, canStop, pending], [previousAttemptId]) => {
     if (!confirmingStop.value) return
-    if (canStop && !pending) return
+    if (attemptId === previousAttemptId && canStop && !pending) return
     const focusedInside = !!stopConfirmEl.value?.contains(document.activeElement)
     confirmingStop.value = false
     if (!focusedInside) return
