@@ -249,14 +249,19 @@ export function describeDayPageState(
 
   if (overview.next_opportunity) {
     const isFree = overview.next_opportunity.source === 'free_choice'
+    const isReady = overview.readiness.state === 'ready'
     const when = sameDay(overview.next_opportunity.due_at, overview.observed_at)
       ? clockTime(overview.next_opportunity.due_at)
       : stampTime(overview.next_opportunity.due_at)
-    const prefix = overview.readiness.state === 'ready' ? '已到点' : '在'
+    const sentence = isReady
+      ? isFree
+        ? `下一次空闲已到点（${when}），如果没有来信或交办，米洛这会儿可以自己挑一件事，也可以歇着。`
+        : `下一次查看已到点（${when}），这会儿可以回来看看这件事。`
+      : isFree
+        ? `下一次空闲在 ${when}，还没到点时不会去叫醒米洛。`
+        : `下一次查看在 ${when}，到点再回来看看这件事。`
     return {
-      sentence: isFree
-        ? `下一次空闲${prefix} ${when}，还没到点时不会去叫醒米洛。`
-        : `下一次查看${prefix} ${when}，到点再回来看看这件事。`,
+      sentence,
       stale: false,
       paused: false,
       notEnabled: false,

@@ -18,6 +18,7 @@ const props = defineProps<{
   paused: boolean
   stale: boolean
   notEnabled: boolean
+  faulted: boolean
 }>()
 
 const stripWindows = computed(() => buildScheduleStrip(props.schedule))
@@ -27,7 +28,7 @@ const currentMark = computed(() =>
   props.notEnabled ? null : attemptStripMark(props.currentAttempt, props.observedAt),
 )
 const nextMark = computed(() =>
-  props.notEnabled || props.paused
+  props.notEnabled || props.paused || props.faulted
     ? null
     : nextOpportunityStripMark(props.nextOpportunity, props.observedAt),
 )

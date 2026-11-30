@@ -13,7 +13,7 @@ const FAILURE_REASON_COPY: Record<NonNullable<AutonomousAttempt['failure_reason'
   invalid_result: '这次留下的结果格式没对上，没有自动生效。',
   host_cpu_limit: '机器当时比较忙，按保护规则先停下了这一轮。',
   output_limit: '这一轮写得太长超出了上限，已按保护规则停下。',
-  configuration_error: '运行配置有异常，需要本机核对。',
+  configuration_error: '安排的设置有点不对，需要这边核对一下。',
   interrupted: '这一轮中途被打断了。',
 }
 
@@ -137,8 +137,7 @@ export function describeAttemptStatus(
       return {
         label: '情况尚待核对',
         tone: 'warn',
-        detail:
-          '上次执行或停止回执未完整确认，现有占用已按保护规则保留，不会自动重跑；需本机核对后放行。',
+        detail: '这一轮最后怎样还没对上，先按原样保留，不会自动重来；等这边核对完再继续。',
         canStop: false,
         evidenceExpired: false,
       }
@@ -241,7 +240,7 @@ export function describePublication(pub: AutonomousPublication): {
         stateLabel: '已从公开页撤下',
         isPublishedStamp: false,
         isWarn: false,
-        note: `该${kindLabel}${revText ? `（${revText}）` : ''}已撤下；本次活动的私密回执与封存文件仍原样保留。`,
+        note: `该${kindLabel}${revText ? `（${revText}）` : ''}已撤下；这次留下的私密记录与文件仍原样保留。`,
         publicRoute: null,
       }
     case 'failed':

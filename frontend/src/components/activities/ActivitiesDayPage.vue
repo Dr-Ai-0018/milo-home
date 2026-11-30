@@ -80,7 +80,8 @@ const showNextRow = computed(
     !!props.overview.next_opportunity &&
     !dayState.value.stale &&
     !dayState.value.paused &&
-    !dayState.value.notEnabled,
+    !dayState.value.notEnabled &&
+    !dayState.value.faulted,
 )
 const nextTitle = computed(() =>
   resolveActivityTitle(props.overview.next_opportunity?.activity_id, props.activities),
@@ -192,6 +193,7 @@ function submitStop(attempt: AutonomousAttempt, event: MouseEvent) {
       :paused="dayState.paused"
       :stale="dayState.stale"
       :not-enabled="dayState.notEnabled"
+      :faulted="dayState.faulted"
     />
 
     <p
