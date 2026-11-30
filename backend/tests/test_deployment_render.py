@@ -80,12 +80,26 @@ def test_workers_keep_native_binding_and_have_no_fixed_model(deployment):
     reply = files["milo-home-reply.service"]
     assert f"--owner {owner}" in reply and "--native-home" in reply
     assert "--model" not in reply and "gpt-" not in reply
-    assert 'LoadCredential="provider-key:' in reply and 'private key"' in reply
+    assert "LoadCredential=provider-key:" in reply
     assert "%d/provider-key" in reply and "--execute" in reply
     assert "AllowedCPUs=2,4" in reply and "CPUAffinity=2 4" in reply
     assert "LoadCredential" not in files["milo-home-maintenance.service"]
     manifest = json.loads(files["manifest.json"])
     assert manifest["installed"] is False and len(manifest["files"]) == 9
+
+
+def test_credential_identifier_and_space_path_are_not_quoted(deployment):
+    arguments, owner, session = deployment
+    args = renderer.parser().parse_args(
+        arguments + ["--execution", "--activities", "--owner", owner, "--session", session]
+    )
+    files = renderer.render(args, available={2, 4})
+    expected = str(Path(arguments[1]).parent / "private key")
+    for kind in ["work", "reply", "activity"]:
+        lines = files[f"milo-home-{kind}.service"].splitlines()
+        (directive,) = [line for line in lines if line.startswith("LoadCredential=")]
+        identifier, path = directive.removeprefix("LoadCredential=").split(":", 1)
+        assert (identifier, path) == ("provider-key", expected)
 
 
 def test_activity_templates_are_opt_in_and_systemd_validated_without_installing(

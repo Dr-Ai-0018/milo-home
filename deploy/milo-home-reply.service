@@ -10,7 +10,7 @@ Group=root
 WorkingDirectory=@@WORKING_DIRECTORY@@
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1
-LoadCredential="provider-key:@@CREDENTIAL@@"
+LoadCredential=provider-key:@@CREDENTIAL@@
 ExecStart=@@PYTHON@@ -m milo_home.cli --config @@CONFIG_ARG@@ --run-directory @@REPLY_DIRECTORY@@ reply-service take-next --owner @@OWNER@@ --credential-file %d/provider-key --native-home @@NATIVE_HOME@@ --execute
 Restart=no
 RuntimeMaxSec=3660
