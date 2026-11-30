@@ -15,12 +15,12 @@ from .native_session_backup import independent_output
 from .native_session_files import (
     DATABASE,
     METADATA,
+    NATIVE_LOCKS,
     OMITTED,
     RECORD_ROOTS,
-    SQLITE_MAINTENANCE_LOCK,
     make_private_parents,
     sqlite_snapshot,
-    verify_sqlite_maintenance_lock,
+    verify_native_lock,
 )
 from .runtime_native_evidence import (
     NATIVE_DATABASES,
@@ -119,9 +119,9 @@ def runtime_inventory(home, budget):
         raise ValueError("Runtime inventory exceeds the file count bound")
     for path in paths:
         name = path.name
-        if path.parent == home and name == SQLITE_MAINTENANCE_LOCK:
-            verify_sqlite_maintenance_lock(path)
-            omitted[name] = "native-sqlite-maintenance-lock"
+        if path.parent == home and name in NATIVE_LOCKS:
+            verify_native_lock(path)
+            omitted[name] = NATIVE_LOCKS[name]
             continue
         if name in OMITTED or credential_path(name):
             omitted[name] = "configuration-or-credential"

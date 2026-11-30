@@ -7,9 +7,11 @@ from contextlib import closing
 from uuid import uuid4
 
 import pytest
+from test_runtime_evidence_backup import runtime_archive_case as runtime_archive_case
 
 from milo_home.native_session_backup import capture_native, rehearse_native
 from milo_home.native_session_files import inventory
+from milo_home.runtime_evidence_backup import capture_runtime, rehearse_runtime
 from milo_home.workspace_archive_files import DEFAULT_BUDGET
 
 pytestmark = pytest.mark.skipif(os.geteuid() != 0, reason="Private native backup requires root")
@@ -132,6 +134,56 @@ def test_unknown_native_files_require_classification(native_case, path):
         capture(native_case)
     assert not (root / "archive").exists()
     capture(native_case, exclude=[path])
+
+
+@pytest.mark.parametrize("case_name", ["native_case", "runtime_archive_case"])
+def test_session_index_lock_preserves_source_and_roundtrip(request, case_name):
+    case = request.getfixturevalue(case_name)
+    root, home = case[:2]
+    lock = home / "session_index.jsonl.lock"
+    lock.touch(mode=0o644)
+    before = lock.stat()
+    if case_name == "native_case":
+        report = capture(case)
+        result = rehearse_native(root / "archive", root / "restored", report["manifest_sha256"])
+    else:
+        report = capture_runtime(home, root / "archive", writers_stopped=True)
+        result = rehearse_runtime(root / "archive", root / "restored", report["manifest_sha256"])
+    assert result["restore_verified"] and result["automatic_resume"] is False
+    assert lock.stat() == before
+    assert not (root / "restored" / lock.name).exists()
+    manifest = json.loads((root / "archive/manifest.json").read_bytes())
+    assert lock.name in manifest["inventory"]["omitted"]
+
+
+@pytest.mark.parametrize("case_name", ["native_case", "runtime_archive_case"])
+@pytest.mark.parametrize(
+    "unsafe", ["content", "symlink", "hardlink", "writable", "owner", "directory"]
+)
+def test_unsafe_session_index_lock_refused_before_archive(request, case_name, unsafe):
+    case = request.getfixturevalue(case_name)
+    root, home = case[:2]
+    lock = home / "session_index.jsonl.lock"
+    if unsafe == "symlink":
+        lock.symlink_to(home / "auth.json")
+    elif unsafe == "directory":
+        lock.mkdir(mode=0o700)
+    else:
+        lock.touch(mode=0o644)
+        if unsafe == "content":
+            lock.write_bytes(b"must not discard data")
+        elif unsafe == "hardlink":
+            os.link(lock, root / "linked-lock")
+        elif unsafe == "writable":
+            lock.chmod(0o666)
+        elif unsafe == "owner":
+            os.chown(lock, 65534, 65534)
+    with pytest.raises(ValueError, match="native.*lock"):
+        if case_name == "native_case":
+            capture(case)
+        else:
+            capture_runtime(home, root / "archive", writers_stopped=True)
+    assert not (root / "archive").exists()
 
 
 @pytest.mark.parametrize(

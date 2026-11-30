@@ -16,10 +16,13 @@ DATABASE = re.compile(r"(?:state|thread_history|goals|memories|queue|logs)_\d+\.
 OMITTED = {"config.toml", "newawz.config.toml", "auth.json", "credential.env"}
 METADATA = {"installation_id", ".sandbox_migration", "history.jsonl", "session_index.jsonl"}
 RECORD_ROOTS = {"sessions", "archived_sessions"}
-SQLITE_MAINTENANCE_LOCK = ".sqlite-maintenance.lock"
+NATIVE_LOCKS = {
+    ".sqlite-maintenance.lock": "native-sqlite-maintenance-lock",
+    "session_index.jsonl.lock": "native-session-index-lock",
+}
 
 
-def verify_sqlite_maintenance_lock(path):
+def verify_native_lock(path):
     metadata = path.lstat()
     if (
         not stat.S_ISREG(metadata.st_mode)
@@ -28,7 +31,7 @@ def verify_sqlite_maintenance_lock(path):
         or metadata.st_nlink != 1
         or metadata.st_size != 0
     ):
-        raise ValueError("Unexpected native SQLite maintenance lock")
+        raise ValueError("Unexpected native coordination lock")
 
 
 def make_private_parents(root, name):
@@ -82,8 +85,8 @@ def inventory(home, exclusions, budget):
             if visited > 20000:
                 raise ValueError("Native inventory exceeds the file count bound")
             name = path.relative_to(home).as_posix()
-            if name == SQLITE_MAINTENANCE_LOCK:
-                verify_sqlite_maintenance_lock(path)
+            if name in NATIVE_LOCKS:
+                verify_native_lock(path)
                 omitted.add(name)
                 continue
             if name in excluded or name in OMITTED or credential_path(name):
