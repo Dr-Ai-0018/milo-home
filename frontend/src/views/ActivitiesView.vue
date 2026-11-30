@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import PrivateGate from '../components/PrivateGate.vue'
-import ActivitiesHeroSection from '../components/activities/ActivitiesHeroSection.vue'
+import ActivitiesDayPage from '../components/activities/ActivitiesDayPage.vue'
+import ActivitiesPolicyControl from '../components/activities/ActivitiesPolicyControl.vue'
 import { useActivitiesOverview } from '../composables/useActivitiesOverview'
 import { usePrivateSession } from '../composables/usePrivateSession'
+import { useSchedule } from '../composables/useSchedule'
 import {
   activityStateLabel,
   describePublicationPolicy,
   describeServiceStatus,
+  isObservationFresh,
 } from '../utils/activities'
+import { isAttemptInFlight } from '../utils/activityDayPage'
 import { keepActionFocus } from '../utils/interactionFocus'
 import { dayLabel } from '../utils/time'
 import '../styles/activities.css'
 
 const session = usePrivateSession()
+const { schedule } = useSchedule()
 const {
   overview,
   activities,
@@ -170,28 +175,37 @@ watch(
           </button>
         </div>
 
-        <ActivitiesHeroSection
+        <ActivitiesDayPage
           :overview="overview"
+          :activities="activities"
+          :schedule="schedule"
           :now-seconds="clockNow"
           :loading="loading"
-          :control-busy="controlBusy"
-          :control-notice="controlNotice"
-          :control-problem="controlProblem"
-          :control-pending="controlPending"
           :stop-busy="stopBusy"
           :stop-receipt="stopReceipt"
           :stop-problem="stopProblem"
           :stop-pending="stopPending"
           @reload="(event) => keepActionFocus(event, reload, 'activities-now-title')"
-          @toggle-pause="
-            (action, event) =>
-              keepActionFocus(event, () => setFuturePaused(action), 'activities-now-title')
-          "
           @stop-current="
             (attempt, event) =>
               keepActionFocus(event, () => stopCurrentAttempt(attempt), 'activities-now-title')
           "
           @open-activity="markOpened"
+        />
+
+        <ActivitiesPolicyControl
+          :policy="overview.policy"
+          :has-active-attempt="
+            isAttemptInFlight(overview.current_attempt) && isObservationFresh(overview, clockNow)
+          "
+          :control-busy="controlBusy"
+          :control-notice="controlNotice"
+          :control-problem="controlProblem"
+          :control-pending="controlPending"
+          @toggle-pause="
+            (action, event) =>
+              keepActionFocus(event, () => setFuturePaused(action), 'activities-now-title')
+          "
         />
 
         <section

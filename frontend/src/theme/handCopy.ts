@@ -29,4 +29,7 @@ export const handCopy = {
   pinned: '钉住了',
   sceneCaption: '窗边留个位置',
   activityRestAside: '歇着也是正经选择。',
+  dayPageAside: '今天这页',
+  dayPageRest: '歇了',
+  dayPagePaused: '先停一停',
 } as const

@@ -52,15 +52,14 @@
   margin-top: var(--space-3);
 }
 
-.text-button.attempt-stop-btn,
-.text-button.attempt-stop-btn[aria-disabled='true'] {
+.attempt-stop-btn {
+  font-size: 14px;
   color: var(--ink);
   font-weight: 400;
   text-decoration-color: var(--rule);
-  text-decoration-thickness: 1px;
 }
 
-.text-button.attempt-stop-btn:hover {
+.attempt-stop-btn:hover {
   color: var(--deep);
   text-decoration-color: var(--ink);
 }
@@ -87,27 +86,18 @@
   gap: var(--space-2) var(--space-4);
 }
 
-.text-button.attempt-stop-confirm-yes,
-.text-button.attempt-stop-confirm-yes[aria-disabled='true'] {
+.attempt-stop-confirm-yes {
   color: var(--deep);
   font-weight: 600;
   text-decoration-color: var(--ink);
-  text-decoration-thickness: 1.5px;
 }
 
-.text-button.attempt-stop-confirm-yes:hover {
-  color: var(--deep);
-  text-decoration-color: var(--deep);
-}
-
-.text-button.attempt-stop-confirm-cancel,
-.text-button.attempt-stop-confirm-cancel[aria-disabled='true'] {
+.attempt-stop-confirm-cancel {
   color: var(--soft);
   text-decoration-color: var(--rule);
-  text-decoration-thickness: 1px;
 }
 
-.text-button.attempt-stop-confirm-cancel:hover {
+.attempt-stop-confirm-cancel:hover {
   color: var(--ink);
   text-decoration-color: var(--ink);
 }
