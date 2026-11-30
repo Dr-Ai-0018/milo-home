@@ -17,7 +17,7 @@ from test_work_process import fake_units as fake_units
 
 from milo_home.codex_journal import PrivateJournal
 from milo_home.codex_rpc import StdioRpc
-from milo_home.database import Database
+from milo_home.database import CURRENT_SCHEMA_VERSION, Database
 from milo_home.errors import ApiError
 from milo_home.historical_reply_permits import read_permit
 from milo_home.native_messages import NativeMessageStore
@@ -73,7 +73,7 @@ def test_compensation_then_activity_restore_with_permit_and_occupancy(
         )
     database = Database(root / "restored/business.sqlite3")
     with database.snapshot() as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 40
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == CURRENT_SCHEMA_VERSION
         assert (
             connection.execute("SELECT state FROM autonomous_attempts").fetchone()[0]
             == activity_state

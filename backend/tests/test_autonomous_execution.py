@@ -303,7 +303,7 @@ def test_actual_cli_run_then_recovery_never_changes_thread_model_or_sends_again(
     def with_clock(database, directory, config):
         return original(database, directory, config, clock=worker.runtime.clock)
 
-    monkeypatch.setattr("milo_home.autonomous_execution_cli.configured_native_runtime", with_clock)
+    monkeypatch.setattr("milo_home.activity_billing.configured_native_runtime", with_clock)
     common = ["milo-home", "activity"]
     home = str(worker.runtime.journal.path.parent)
     profile, key = case[0][0][-2:]

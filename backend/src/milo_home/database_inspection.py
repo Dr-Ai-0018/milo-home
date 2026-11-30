@@ -141,6 +141,10 @@ def inspect_constraints(connection, report, version):
         checks.append(("autonomous_delivery", autonomous_delivery_constraints_ok))
     if version >= 40:
         checks.append(("autonomous_content", autonomous_content_constraints_ok))
+    if version >= 41:
+        from .activity_billing_constraints import billing_constraints_ok
+
+        checks.append(("autonomous_billing", billing_constraints_ok))
     for name, check in checks:
         valid = check(connection)
         report[f"{name}_constraints_ok"] = valid

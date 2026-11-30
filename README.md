@@ -167,6 +167,11 @@ uv run --project backend --frozen milo-home --config /path/to/site.toml activity
 
 ### 有限自动活动入口
 
+需要按金额限制长期活动时，可另外登记[活动专用月度金额门](deploy/autonomous-billing.md)。
+它使用专用令牌的权威账单，按北京时间自然月记账；到额或账单不可读时停止新领取，
+不因费用中断已开始的原turn。专用计费profile与原主对话身份分开，月账/许可随业务库
+保存；复制库不获得执行权。金额门和原作息、次数预算、暂停及公开能力分别控制。
+
 政策启用和服务启用分开。登记服务时默认关闭，明确恢复后才允许新领取；这些命令不会安装或启动 timer：
 
 ```bash

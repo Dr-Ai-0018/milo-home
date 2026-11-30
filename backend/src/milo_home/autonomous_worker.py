@@ -29,12 +29,14 @@ class AutonomousWorker:
         stop_requested=lambda: False,
         file_store=None,
         public_store=None,
+        billing=None,
     ):
         self.runtime = runtime
         self.config = config
         self.credential = credential
         self.stop_requested = stop_requested
-        self.admission = AutonomousAdmission(runtime)
+        self.billing = billing
+        self.admission = AutonomousAdmission(runtime, billing=billing)
         self.store = AutonomousExecutionStore(runtime.database, runtime.clock)
         self.file_store = file_store
         self.public_store = public_store
@@ -62,6 +64,8 @@ class AutonomousWorker:
     def run_locked(self, opportunity_id, seconds, *, lease, service_revision=None):
         self.runtime._identity(lease)
         self._prepare()
+        if self.billing is not None:
+            self.billing.prepare(self.credential)
         attempt = self.admission.reserve(
             opportunity_id,
             seconds,

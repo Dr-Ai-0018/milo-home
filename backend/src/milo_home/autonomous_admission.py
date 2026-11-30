@@ -4,6 +4,7 @@ import hashlib
 import json
 from uuid import UUID, uuid4
 
+from .activity_billing_store import require_permit, reserve_permit
 from .autonomous_content_context import content_context
 from .autonomous_pending import pending_outputs
 from .autonomous_services import require_service, service_scope
@@ -69,10 +70,11 @@ def execution_row(connection, identity):
 
 
 class AutonomousAdmission:
-    def __init__(self, runtime):
+    def __init__(self, runtime, *, billing=None):
         self.runtime = runtime
         self.database = runtime.database
         self.clock = runtime.clock
+        self.billing = billing
 
     def reserve(self, identity, seconds, *, lease, service_revision=None, delivery=None):
         identity = str(UUID(identity))
@@ -165,6 +167,7 @@ class AutonomousAdmission:
                     CURRENT_RESULT_VERSION,
                 ),
             )
+            reserve_permit(connection, self.billing, attempt_id, now)
             result = dict(execution_row(connection, attempt_id))
         runtime._identity(lease)
         return result
@@ -286,6 +289,8 @@ class AutonomousAdmission:
         self.runtime.journal.require_turn_capacity(row["stream_id"])
         now = int(self.clock())
         with self.database.connect(write=True) as connection:
+            if not require_permit(connection, attempt_id, now):
+                return False
             current = execution_row(connection, attempt_id)
             if current["state"] != "reserved" or current["stop_requested_at"] is not None:
                 return False
@@ -312,6 +317,10 @@ class AutonomousAdmission:
                 (now, attempt_id),
             ).rowcount
             if changed:
+                connection.execute(
+                    "UPDATE autonomous_billing_admissions SET authorized_at=? WHERE attempt_id=?",
+                    (now, attempt_id),
+                )
                 connection.execute(
                     "UPDATE autonomous_attempts SET state='running',started_at=?,"
                     "revision=revision+1 WHERE id=?",

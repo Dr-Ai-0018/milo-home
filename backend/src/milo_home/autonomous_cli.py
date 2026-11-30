@@ -25,6 +25,15 @@ def revision(value):
 def add_commands(commands):
     group = commands.add_parser("activity", help="自主活动政策、安排及显式单轮执行")
     actions = group.add_subparsers(dest="activity_action", required=True)
+    budget = actions.add_parser("budget", help="登记专用月度金额门；不启用服务或调用模型")
+    budgets = budget.add_subparsers(dest="budget_action", required=True)
+    budgets.add_parser("status", help="查看保留的月账观察，不冒充最新账单")
+    budget_configure = budgets.add_parser("configure")
+    budget_configure.add_argument("--file", type=Path, required=True)
+    budget_configure.add_argument("--expected-revision", type=integer, required=True)
+    budget_check = budgets.add_parser("check", help="权威读账并核原绑定，零模型调用")
+    budget_check.add_argument("--native-home", type=Path, required=True)
+    budget_check.add_argument("--credential-file", type=Path, required=True)
     access = actions.add_parser("access", help="独立授予或撤销活动账号资格，不改变交办权")
     grants = access.add_subparsers(dest="access_action", required=True)
     for name in ("grant", "revoke"):
@@ -111,6 +120,11 @@ def handle(database, args):
     with database.connect() as connection:
         if connection.execute("PRAGMA user_version").fetchone()[0] != CURRENT_SCHEMA_VERSION:
             raise ValueError("Activity management requires the current schema; it does not migrate")
+    if args.activity_action == "budget":
+        from .activity_billing_cli import handle
+
+        handle(database, args)
+        return
     if args.activity_action == "service":
         service_command(database, args)
         return

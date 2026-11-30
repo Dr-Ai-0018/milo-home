@@ -4,6 +4,7 @@ import sqlite3
 import time
 from contextlib import ExitStack
 
+from .activity_billing import BILLING_BLOCKS
 from .automatic_queue import automatic_choice
 from .automatic_services import entry_available
 from .autonomous_pending import pending_outputs
@@ -34,10 +35,19 @@ NORMAL_BLOCKS = {
     "budget_clock_rewind",
     "execution_clock_rewind",
 }
+NORMAL_BLOCKS |= BILLING_BLOCKS
 
 
 def take_next(
-    runtime, config, credential_file, seconds, stop, *, file_store=None, public_store=None
+    runtime,
+    config,
+    credential_file,
+    seconds,
+    stop,
+    *,
+    file_store=None,
+    public_store=None,
+    billing=None,
 ):
     if type(seconds) is not int or not 1 <= seconds <= 3600:
         raise ValueError("Activity timeout must be 1–3600 seconds")
@@ -91,6 +101,7 @@ def take_next(
                 stop_requested=stop_requested,
                 file_store=file_store,
                 public_store=public_store,
+                billing=billing,
             )
             report = worker.run_locked(
                 choice["key"], seconds, lease=lease, service_revision=entry["revision"]

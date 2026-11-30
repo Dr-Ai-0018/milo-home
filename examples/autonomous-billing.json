@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "source_id": "00000000-0000-4000-8000-000000000041",
+  "token_id": 1,
+  "key_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "reader": "/etc/milo-home/activity-billing-reader",
+  "activity_profile": "/etc/milo-home/activity.config.toml",
+  "native_profile": "/var/lib/milo-home-native/config.toml",
+  "quota_per_usd": 500000,
+  "monthly_limit_quota": 50000000,
+  "max_age_seconds": 10,
+  "settlement_seconds": 30,
+  "enabled": false
+}
