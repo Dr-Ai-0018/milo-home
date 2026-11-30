@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import pwd
 import subprocess
 import sys
 from pathlib import Path
@@ -213,10 +214,25 @@ def test_nginx_checks_both_rendered_configurations_without_starting(deployment, 
         timeout=10,
     )
     assert certificate.returncode == 0, certificate.stderr
+    # -p does not override compiled absolute temp paths. Even -t initializes
+    # them and can chown live directories when the test runs as root.
+    temporary_paths = {
+        "client_body_temp_path": tmp_path / "body",
+        "proxy_temp_path": tmp_path / "proxy",
+        "fastcgi_temp_path": tmp_path / "fastcgi",
+        "uwsgi_temp_path": tmp_path / "uwsgi",
+        "scgi_temp_path": tmp_path / "scgi",
+    }
+    temporary_directives = "".join(
+        f'{directive} "{path}";\n' for directive, path in temporary_paths.items()
+    )
+    user = pwd.getpwuid(os.geteuid()).pw_name
     for name in ("nginx-http.conf", "nginx-https.conf"):
         config = tmp_path / name
         config.write_text(
-            f'pid "{tmp_path}/unused.pid";\nerror_log stderr;\nevents {{}}\nhttp {{\n'
+            f'user {user};\npid "{tmp_path}/unused.pid";\n'
+            "error_log stderr;\nevents {}\nhttp {\naccess_log off;\n"
+            + temporary_directives
             + files[name]
             + "}\n"
         )
@@ -229,3 +245,5 @@ def test_nginx_checks_both_rendered_configurations_without_starting(deployment, 
         assert result.returncode == 0, result.stderr
     # nginx -t may create its named pid file, but never writes a master PID.
     assert not (tmp_path / "unused.pid").read_bytes()
+    for path in temporary_paths.values():
+        assert path.is_dir() and path.stat().st_uid == os.geteuid()
