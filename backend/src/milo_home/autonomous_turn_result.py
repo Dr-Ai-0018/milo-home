@@ -1,6 +1,7 @@
 """Versioned native activity result; website delivery channels are a later projection."""
 
 import json
+from copy import deepcopy
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -80,8 +81,43 @@ LEGACY_OUTPUT_SCHEMA = AutonomousTurnResult.model_json_schema()
 AUTONOMOUS_OUTPUT_SCHEMA = AutonomousTurnResultV2.model_json_schema()
 
 
+def _strict_output_schema(original):
+    """Require explicit wire values without changing the saved-result contract."""
+    schema = deepcopy(original)
+    pending = [schema]
+    while pending:
+        node = pending.pop()
+        node.pop("default", None)
+        properties = node.get("properties")
+        if isinstance(properties, dict):
+            node["required"] = list(properties)
+            pending.extend(properties.values())
+        pending.extend(node.get("$defs", {}).values())
+        for keyword in ("anyOf", "oneOf", "allOf"):
+            pending.extend(node.get(keyword, []))
+        if isinstance(node.get("items"), dict):
+            pending.append(node["items"])
+    return schema
+
+
+REQUEST_OUTPUT_SCHEMAS = {
+    1: _strict_output_schema(LEGACY_OUTPUT_SCHEMA),
+    2: _strict_output_schema(AUTONOMOUS_OUTPUT_SCHEMA),
+}
+
+
 def result_schema(version):
     return {1: LEGACY_OUTPUT_SCHEMA, 2: AUTONOMOUS_OUTPUT_SCHEMA}[version]
+
+
+def request_result_schema(version):
+    return REQUEST_OUTPUT_SCHEMAS[version]
+
+
+def is_supported_result_schema(schema, version):
+    # The immutable original intent selects its exact transport representation.
+    # Older canonical requests remain readable; arbitrary mutations do not.
+    return schema in (result_schema(version), request_result_schema(version))
 
 
 def parse_result(encoded, *, version=None):

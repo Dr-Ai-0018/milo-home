@@ -1,6 +1,7 @@
 """Finite native result validation and checked-in schema/sample consistency."""
 
 import json
+from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
@@ -12,7 +13,10 @@ from milo_home.autonomous_turn_result import (
     LEGACY_OUTPUT_SCHEMA,
     AutonomousTurnResult,
     AutonomousTurnResultV2,
+    is_supported_result_schema,
     parse_result,
+    request_result_schema,
+    result_schema,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +34,57 @@ def test_actual_result_schema_and_rest_sample_are_reproducible():
     result = AutonomousTurnResultV2.model_validate(sample())
     assert result.choice == "rest" and result.next_check_at is None
     assert result.model_dump(mode="json") == sample()
+
+
+def test_strict_native_projection_keeps_canonical_contract_and_rejects_unknown_schema():
+    original = deepcopy(AUTONOMOUS_OUTPUT_SCHEMA)
+    wire = request_result_schema(2)
+    pending = [wire]
+    objects = 0
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            if value.get("type") == "object":
+                objects += 1
+                assert value["additionalProperties"] is False
+                assert set(value["required"]) == set(value["properties"])
+            assert "default" not in value
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+    assert objects >= 6
+    assert AUTONOMOUS_OUTPUT_SCHEMA == original == AutonomousTurnResultV2.model_json_schema()
+    for version in (1, 2):
+        assert is_supported_result_schema(result_schema(version), version)
+        assert is_supported_result_schema(request_result_schema(version), version)
+    changed = deepcopy(wire)
+    changed["properties"].pop("receipt")
+    assert not is_supported_result_schema(changed, 2)
+
+
+def test_saved_content_without_optional_category_retains_its_original_defaults():
+    old = sample()
+    old["actions"] = [
+        {
+            "action_id": str(uuid4()),
+            "kind": "note",
+            "operation": "draft",
+            "content_id": str(uuid4()),
+            "expected_version": 0,
+            "revision": 1,
+            "note": {
+                "title": "旧草稿",
+                "summary": "原默认值",
+                "body": "只核对保存格式，不产生公开内容。",
+                "content_date": "2026-11-30",
+            },
+            "work": None,
+            "file_ids": [],
+        }
+    ]
+    parsed = parse_result(json.dumps(old), version=2)
+    assert parsed.actions[0].note.category is None
+    assert "category" not in result_schema(2)["$defs"]["PublicNoteInput"]["required"]
 
 
 @pytest.mark.parametrize("change", [{"version": True}, {"version": 1}, {"receipt": "  "}])

@@ -3,7 +3,7 @@
 import hashlib
 
 from .autonomous_admission import opportunity_row
-from .autonomous_turn_result import parse_result, result_schema
+from .autonomous_turn_result import is_supported_result_schema, parse_result
 from .codex_execution_policy import NativeExecutionPolicy
 from .codex_rpc import ProtocolError
 from .work_output import _items
@@ -61,7 +61,7 @@ def protocol_proof(runtime, attempt, *, closed=True):
         or params.get("threadId") != attempt["native_thread_id"]
         or params.get("clientUserMessageId") != attempt["input_id"]
         or params.get("input") != [{"type": "text", "text": attempt["input_text"]}]
-        or params.get("outputSchema") != result_schema(attempt["result_version"])
+        or not is_supported_result_schema(params.get("outputSchema"), attempt["result_version"])
         or hashlib.sha256(attempt["input_text"].encode()).hexdigest() != attempt["input_digest"]
     ):
         raise ProtocolError("Native activity request differs from its frozen source")

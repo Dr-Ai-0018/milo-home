@@ -14,6 +14,7 @@ from test_work_process import fake_units as fake_units
 
 from milo_home.autonomous_delivery import AutonomousDelivery
 from milo_home.autonomous_recovery import recover_activity
+from milo_home.autonomous_turn_result import result_schema
 from milo_home.autonomous_worker import AutonomousWorker
 from milo_home.cli import main
 from milo_home.codex_config import CodexRuntime, NewawzConfig
@@ -51,6 +52,30 @@ def latest(worker):
     with worker.runtime.database.snapshot() as connection:
         identity = connection.execute("SELECT id FROM autonomous_attempts").fetchone()[0]
     return worker.store.get(identity)
+
+
+def test_native_output_requires_nested_note_and_work_properties(execution):
+    _, worker, _, source = execution
+    assert worker.run(source, 60)["outcome"] == "completed"
+    sent = next(request for request in requests(execution) if request["method"] == "turn/start")
+    schema = sent["params"]["outputSchema"]
+    for name in ("PublicNoteInput", "PublicWorkInput"):
+        content = schema["$defs"][name]
+        assert set(content["required"]) == set(content["properties"])
+        assert "category" in content["required"]
+
+
+def test_old_canonical_request_still_recovers_without_another_turn(execution, monkeypatch):
+    _, worker, _, source = execution
+    monkeypatch.setattr("milo_home.autonomous_delivery.request_result_schema", result_schema)
+    report = worker.run(source, 60)
+    assert report["outcome"] == "completed"
+    row = latest(worker)
+    before = requests(execution)
+    sent = next(request for request in before if request["method"] == "turn/start")
+    assert sent["params"]["outputSchema"] == result_schema(2)
+    assert recover_activity(worker.runtime, row["id"])["outcome"] == "completed"
+    assert requests(execution) == before
 
 
 def test_one_real_source_one_native_turn_original_main_and_common_charge(execution):
