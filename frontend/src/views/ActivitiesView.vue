@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import PrivateGate from '../components/PrivateGate.vue'
 import ActivitiesHeroSection from '../components/activities/ActivitiesHeroSection.vue'
 import { useActivitiesOverview } from '../composables/useActivitiesOverview'
 import { usePrivateSession } from '../composables/usePrivateSession'
-import { activityStateLabel } from '../utils/activities'
+import {
+  activityStateLabel,
+  describePublicationPolicy,
+  describeServiceStatus,
+} from '../utils/activities'
 import { keepActionFocus } from '../utils/interactionFocus'
 import { dayLabel } from '../utils/time'
 import '../styles/activities.css'
@@ -43,6 +47,12 @@ const {
 
 const listEl = ref<HTMLElement | null>(null)
 const listHeadingEl = ref<HTMLElement | null>(null)
+const serviceInfo = computed(() =>
+  overview.value ? describeServiceStatus(overview.value.service, clockNow.value) : null,
+)
+const publicationRule = computed(() =>
+  overview.value ? describePublicationPolicy(overview.value.policy) : '',
+)
 
 async function restoreReturnFocus() {
   if (!returningFromDetail.value) return
@@ -122,7 +132,7 @@ watch(
         class="activities-state-note"
         role="status"
       >
-        当前站点后端还没有接入自主活动接口，暂时无法读取这部分记录。
+        现在这边还没有打开自主活动功能，暂时读不到这部分记录。
       </div>
 
       <div
@@ -278,6 +288,45 @@ watch(
               {{ loadingOlder ? '正在翻更早的记录…' : '更早的活动' }}
             </button>
           </div>
+        </section>
+
+        <section
+          v-if="serviceInfo"
+          class="activities-rules"
+          aria-labelledby="activities-rules-heading"
+        >
+          <h2
+            id="activities-rules-heading"
+            class="activities-rules-heading"
+          >
+            这页的规矩
+          </h2>
+          <dl class="activities-rules-list">
+            <div
+              v-if="overview.policy?.purpose"
+              class="activities-rule-row"
+            >
+              <dt>能做什么</dt>
+              <dd>{{ overview.policy.purpose }}</dd>
+            </div>
+            <div
+              v-if="overview.policy"
+              class="activities-rule-row"
+            >
+              <dt>能发表吗</dt>
+              <dd>{{ publicationRule }}</dd>
+            </div>
+            <div class="activities-rule-row">
+              <dt>自主活动</dt>
+              <dd>
+                <span
+                  class="policy-service-state"
+                  :class="`is-${serviceInfo.tone}`"
+                  >{{ serviceInfo.label }}</span
+                >，{{ serviceInfo.note }}
+              </dd>
+            </div>
+          </dl>
         </section>
       </template>
     </PrivateGate>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type {
   AutonomousAttempt,
   AutonomousOverview,
@@ -7,7 +7,6 @@ import type {
 } from '../../api/activities'
 import {
   describeOverviewHeadline,
-  describePublicationPolicy,
   describeServiceStatus,
   observedClockLabel,
 } from '../../utils/activities'
@@ -35,6 +34,11 @@ const emit = defineEmits<{
   openActivity: [activityId: string]
 }>()
 
+const confirmingStop = ref(false)
+const stopAskEl = ref<HTMLButtonElement | null>(null)
+const stopCancelEl = ref<HTMLButtonElement | null>(null)
+const stopConfirmEl = ref<HTMLElement | null>(null)
+
 const headline = computed(() =>
   describeOverviewHeadline(props.overview, props.nowSeconds, props.stopReceipt),
 )
@@ -44,8 +48,58 @@ const currentAttemptInfo = computed(() =>
     ? describeAttemptStatus(props.overview.current_attempt, props.nowSeconds, props.stopReceipt)
     : null,
 )
-const policySummary = computed(() => describePublicationPolicy(props.overview.policy))
 const canTogglePause = computed(() => !!props.overview.policy?.enabled)
+// 真需要处理的状态（开启政策但定时未开、或记录未知/过期且总览未过期、或故障但被运行中覆盖）留在首屏提示；
+// 正常配置说明降级放到「自选的事」下方。
+const heroServiceNotice = computed(() => {
+  if (headline.value.overviewExpired) return null
+  if (serviceInfo.value.tone === 'warn') {
+    return props.overview.current_attempt ? serviceInfo.value : null
+  }
+  if (serviceInfo.value.tone === 'unknown') return serviceInfo.value
+  if (props.overview.policy?.enabled && props.overview.service?.state === 'disabled') {
+    return serviceInfo.value
+  }
+  return null
+})
+
+watch(
+  () => [
+    props.overview.current_attempt?.id ?? null,
+    currentAttemptInfo.value?.canStop ?? false,
+    props.stopPending,
+  ],
+  async ([, canStop, pending]) => {
+    if (!confirmingStop.value) return
+    if (canStop && !pending) return
+    const focusedInside = !!stopConfirmEl.value?.contains(document.activeElement)
+    confirmingStop.value = false
+    if (!focusedInside) return
+    await nextTick()
+    if (document.activeElement === document.body) {
+      document.getElementById('activities-now-title')?.focus({ preventScroll: true })
+    }
+  },
+)
+
+async function openStopConfirm() {
+  if (props.stopBusy) return
+  confirmingStop.value = true
+  await nextTick()
+  stopCancelEl.value?.focus({ preventScroll: true })
+}
+
+async function cancelStopConfirm() {
+  if (props.stopBusy) return
+  confirmingStop.value = false
+  await nextTick()
+  stopAskEl.value?.focus({ preventScroll: true })
+}
+
+function submitStop(attempt: AutonomousAttempt, event: MouseEvent) {
+  if (props.stopBusy) return
+  emit('stopCurrent', attempt, event)
+}
 </script>
 
 <template>
@@ -94,15 +148,66 @@ const canTogglePause = computed(() => !!props.overview.policy?.enabled)
         >查看这件事的详细记录 →</RouterLink
       >
       <button
-        v-if="currentAttemptInfo.canStop || stopPending"
+        v-if="stopPending"
         type="button"
         class="text-button attempt-stop-btn"
         :aria-disabled="stopBusy"
         :aria-busy="stopBusy"
-        @click="!stopBusy && emit('stopCurrent', overview.current_attempt, $event)"
+        @click="submitStop(overview.current_attempt, $event)"
       >
-        {{ stopBusy ? '正在核对停止请求…' : stopPending ? '核对停止请求' : '停下这一次' }}
+        {{ stopBusy ? '正在核对停止请求…' : '核对停止请求' }}
       </button>
+      <template v-else-if="currentAttemptInfo.canStop">
+        <button
+          v-if="!confirmingStop"
+          ref="stopAskEl"
+          type="button"
+          class="text-button attempt-stop-btn"
+          :aria-disabled="stopBusy"
+          @click="openStopConfirm"
+        >
+          停下这一次
+        </button>
+        <span
+          v-if="!confirmingStop"
+          class="attempt-stop-hint"
+          >仅停下正在进行的这一轮，已发生的改动会保留。</span
+        >
+      </template>
+    </div>
+
+    <div
+      v-if="
+        overview.current_attempt && currentAttemptInfo?.canStop && !stopPending && confirmingStop
+      "
+      ref="stopConfirmEl"
+      class="attempt-stop-confirm"
+      role="region"
+      aria-label="确认停下这一轮"
+    >
+      <p class="attempt-stop-confirm-note">
+        只停下正在进行的这一轮，已经做完的部分不会撤销，确定停下吗？
+      </p>
+      <div class="attempt-stop-confirm-actions">
+        <button
+          type="button"
+          class="text-button attempt-stop-confirm-yes"
+          :aria-disabled="stopBusy"
+          :aria-busy="stopBusy"
+          @click="submitStop(overview.current_attempt, $event)"
+        >
+          {{ stopBusy ? '正在核对停止请求…' : '确定停下' }}
+        </button>
+        <button
+          ref="stopCancelEl"
+          type="button"
+          class="text-button attempt-stop-confirm-cancel"
+          :aria-disabled="stopBusy"
+          @click="cancelStopConfirm"
+        >
+          先不停
+        </button>
+      </div>
     </div>
 
     <p
@@ -131,32 +236,24 @@ const canTogglePause = computed(() => !!props.overview.policy?.enabled)
   </section>
 
   <section
+    v-if="
+      heroServiceNotice || (canTogglePause && overview.policy) || controlNotice || controlProblem
+    "
     class="activities-policy-strip"
-    aria-label="活动服务与后续安排控制"
+    aria-label="后续安排控制与状态提示"
   >
-    <div class="policy-facts">
-      <p class="policy-line">
-        <strong
-          class="policy-service-state"
-          :class="`is-${serviceInfo.tone}`"
-          >{{ serviceInfo.label }}</strong
-        >
-        <span class="policy-sep">·</span>
-        <span>{{ serviceInfo.note }}</span>
-      </p>
-      <p
-        v-if="overview.policy"
-        class="policy-line is-muted"
+    <p
+      v-if="heroServiceNotice"
+      class="policy-line"
+    >
+      <strong
+        class="policy-service-state"
+        :class="`is-${heroServiceNotice.tone}`"
+        >{{ heroServiceNotice.label }}</strong
       >
-        <span>{{ policySummary }}</span>
-      </p>
-      <p
-        v-if="overview.policy?.purpose"
-        class="policy-purpose"
-      >
-        授权范围：{{ overview.policy.purpose }}
-      </p>
-    </div>
+      <span class="policy-sep">·</span>
+      <span>{{ heroServiceNotice.note }}</span>
+    </p>
 
     <div
       v-if="canTogglePause && overview.policy"

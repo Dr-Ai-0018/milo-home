@@ -4,16 +4,17 @@ import type {
   AutonomousReceipt,
   AutonomousStopReceipt,
 } from '../api/activities'
+import { handCopy } from '../theme/handCopy'
 import { isObservationFresh } from './observation'
 import { stampTime } from './time'
 
 const FAILURE_REASON_COPY: Record<NonNullable<AutonomousAttempt['failure_reason']>, string> = {
-  execution_failed: '这次执行中途出错了。',
-  invalid_result: '这次返回的结果格式无法核对，没有自动生效。',
-  host_cpu_limit: '宿主机当时较忙，按保护限制停下了这次执行。',
-  output_limit: '这次输出超过了单轮上限，已按保护规则停下。',
-  configuration_error: '运行配置或绑定有异常，需要本机核对。',
-  interrupted: '这次尝试中途被中断了。',
+  execution_failed: '这次做到一半出错了。',
+  invalid_result: '这次留下的结果格式没对上，没有自动生效。',
+  host_cpu_limit: '机器当时比较忙，按保护规则先停下了这一轮。',
+  output_limit: '这一轮写得太长超出了上限，已按保护规则停下。',
+  configuration_error: '运行配置有异常，需要本机核对。',
+  interrupted: '这一轮中途被打断了。',
 }
 
 export interface AttemptStatusDisplay {
@@ -35,9 +36,9 @@ export function describeAttemptStatus(
 
   if (inFlight && stop?.attempt_id === attempt.id && stop.state === 'confirmed') {
     return {
-      label: '执行组已停稳，最终记录待核对',
+      label: '已经停稳了，最终记录还在核对',
       tone: 'unknown',
-      detail: '已确认原执行组停止；最终是正常结束、叫停还是到点收尾，以重读的尝试记录为准。',
+      detail: '已经确认停稳；最终是正常结束、叫停还是到点收尾，以重读的记录为准。',
       canStop: false,
       evidenceExpired: !fresh,
     }
@@ -47,7 +48,7 @@ export function describeAttemptStatus(
     return {
       label: '状态待重核',
       tone: 'unknown',
-      detail: '上次运行观察已过有效期，不能确定现在是否还在进行，点“再看一眼”重新核对。',
+      detail: '上次看的记录已过有效期，现在还不确定是不是还在做，点“再看一眼”重新核对。',
       canStop: false,
       evidenceExpired: true,
     }
@@ -57,7 +58,7 @@ export function describeAttemptStatus(
     return {
       label: '正在停下这一次',
       tone: 'active',
-      detail: '已收到停止请求，尚未确认整个执行组停稳，可沿原请求核对。',
+      detail: '已递出停止请求，还在等确认停稳，可以再核对一下。',
       canStop: false,
       evidenceExpired: false,
     }
@@ -69,8 +70,8 @@ export function describeAttemptStatus(
         label: '刚接上这一轮',
         tone: 'active',
         detail: attempt.deadline_at
-          ? `已预约本轮窗口，最晚到 ${stampTime(attempt.deadline_at)}。`
-          : '已预约本轮窗口，准备开始。',
+          ? `已经留好这一轮的时间，最晚到 ${stampTime(attempt.deadline_at)}。`
+          : '已经留好这一轮的时间，准备开始。',
         canStop: true,
         evidenceExpired: false,
       }
@@ -79,7 +80,7 @@ export function describeAttemptStatus(
         label: '这一轮正在做',
         tone: 'active',
         detail: attempt.started_at
-          ? `从 ${stampTime(attempt.started_at)} 开始，本轮只占一次受管理额度。`
+          ? `从 ${stampTime(attempt.started_at)} 开始，这一轮算一次。`
           : '这一轮正在进行中。',
         canStop: true,
         evidenceExpired: false,
@@ -88,7 +89,7 @@ export function describeAttemptStatus(
       return {
         label: '正在停下这一次',
         tone: 'active',
-        detail: '已收到停止请求，正在等待确认整个执行组停稳；不提前当作已结束。',
+        detail: '已收到停止请求，正在等确认停稳；没确认前不当作已结束。',
         canStop: false,
         evidenceExpired: false,
       }
@@ -147,6 +148,7 @@ export function describeAttemptStatus(
 export function describeReceiptChoice(receipt: AutonomousReceipt): {
   badge: string
   aside: string
+  asideHand: boolean
   goalLine: string
   nextLine: string
 } {
@@ -165,17 +167,35 @@ export function describeReceiptChoice(receipt: AutonomousReceipt): {
 
   switch (receipt.choice) {
     case 'rest':
-      return { badge: '决定先歇一歇', aside: '歇着也是正经选择。', goalLine, nextLine }
+      return {
+        badge: '决定先歇一歇',
+        aside: handCopy.activityRestAside,
+        asideHand: true,
+        goalLine,
+        nextLine,
+      }
     case 'defer':
-      return { badge: '留到下次再看', aside: '记好时间，到时候再接着来。', goalLine, nextLine }
+      return {
+        badge: '留到下次再看',
+        aside: '记好时间，到时候再接着来。',
+        asideHand: false,
+        goalLine,
+        nextLine,
+      }
     case 'continue':
-      return { badge: '打算接着做', aside: '', goalLine, nextLine }
+      return { badge: '打算接着做', aside: '', asideHand: false, goalLine, nextLine }
     case 'finish':
-      return { badge: '这一段完成了', aside: '', goalLine, nextLine }
+      return { badge: '这一段完成了', aside: '', asideHand: false, goalLine, nextLine }
     case 'set_aside':
-      return { badge: '先搁在一边', aside: '不想继续就先放下，不算失败。', goalLine, nextLine }
+      return {
+        badge: '先搁在一边',
+        aside: '不想继续就先放下，不算失败。',
+        asideHand: false,
+        goalLine,
+        nextLine,
+      }
     default:
-      return { badge: '已留下回执', aside: '', goalLine, nextLine }
+      return { badge: '已留下回执', aside: '', asideHand: false, goalLine, nextLine }
   }
 }
 

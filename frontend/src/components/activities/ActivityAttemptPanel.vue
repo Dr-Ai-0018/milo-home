@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type {
   AutonomousAttempt,
   AutonomousFilePage,
@@ -15,6 +15,7 @@ import {
   describeReceiptChoice,
 } from '../../utils/activityAttempt'
 import { stampTime } from '../../utils/time'
+import HandNote from '../ink/HandNote.vue'
 import ActivityFilesSection from './ActivityFilesSection.vue'
 import '../../styles/activity-attempt.css'
 
@@ -43,6 +44,11 @@ const emit = defineEmits<{
   stop: [event: MouseEvent]
 }>()
 
+const confirmingStop = ref(false)
+const stopAskEl = ref<HTMLButtonElement | null>(null)
+const stopCancelEl = ref<HTMLButtonElement | null>(null)
+const stopConfirmEl = ref<HTMLElement | null>(null)
+
 const attemptInfo = computed(() =>
   describeAttemptStatus(props.attempt, props.nowSeconds, props.stopReceipt),
 )
@@ -50,6 +56,35 @@ const receiptInfo = computed(() =>
   props.receipt?.state === 'available' ? describeReceiptChoice(props.receipt) : null,
 )
 const visiblePublications = computed(() => collapseRedundantPublications(props.publications))
+
+watch(
+  () => [props.attempt.id, attemptInfo.value.canStop, props.stopPending],
+  async ([, canStop, pending]) => {
+    if (!confirmingStop.value) return
+    if (canStop && !pending) return
+    const focusedInside = !!stopConfirmEl.value?.contains(document.activeElement)
+    confirmingStop.value = false
+    if (!focusedInside) return
+    await nextTick()
+    if (document.activeElement === document.body) {
+      document.getElementById('attempt-panel-heading')?.focus({ preventScroll: true })
+    }
+  },
+)
+
+async function openStopConfirm() {
+  if (props.stopBusy) return
+  confirmingStop.value = true
+  await nextTick()
+  stopCancelEl.value?.focus({ preventScroll: true })
+}
+
+async function cancelStopConfirm() {
+  if (props.stopBusy) return
+  confirmingStop.value = false
+  await nextTick()
+  stopAskEl.value?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -76,7 +111,7 @@ const visiblePublications = computed(() => collapseRedundantPublications(props.p
         {{ attemptInfo.detail }}
       </p>
       <div
-        v-if="attemptInfo.canStop || stopPending"
+        v-if="stopPending"
         class="attempt-stop-bar"
       >
         <button
@@ -86,9 +121,55 @@ const visiblePublications = computed(() => collapseRedundantPublications(props.p
           :aria-busy="stopBusy"
           @click="!stopBusy && emit('stop', $event)"
         >
-          {{ stopBusy ? '正在核对停止请求…' : stopPending ? '核对停止请求' : '停下这一次' }}
+          {{ stopBusy ? '正在核对停止请求…' : '核对停止请求' }}
         </button>
         <span class="attempt-stop-hint">仅停下正在进行的这一轮，已发生的改动会保留。</span>
+      </div>
+      <div
+        v-else-if="attemptInfo.canStop && !confirmingStop"
+        class="attempt-stop-bar"
+      >
+        <button
+          ref="stopAskEl"
+          type="button"
+          class="text-button attempt-stop-btn"
+          :aria-disabled="stopBusy"
+          @click="openStopConfirm"
+        >
+          停下这一次
+        </button>
+        <span class="attempt-stop-hint">仅停下正在进行的这一轮，已发生的改动会保留。</span>
+      </div>
+      <div
+        v-else-if="attemptInfo.canStop && confirmingStop"
+        ref="stopConfirmEl"
+        class="attempt-stop-confirm"
+        role="region"
+        aria-label="确认停下这一轮"
+      >
+        <p class="attempt-stop-confirm-note">
+          只停下正在进行的这一轮，已经做完的部分不会撤销，确定停下吗？
+        </p>
+        <div class="attempt-stop-confirm-actions">
+          <button
+            type="button"
+            class="text-button attempt-stop-confirm-yes"
+            :aria-disabled="stopBusy"
+            :aria-busy="stopBusy"
+            @click="!stopBusy && emit('stop', $event)"
+          >
+            {{ stopBusy ? '正在核对停止请求…' : '确定停下' }}
+          </button>
+          <button
+            ref="stopCancelEl"
+            type="button"
+            class="text-button attempt-stop-confirm-cancel"
+            :aria-disabled="stopBusy"
+            @click="cancelStopConfirm"
+          >
+            先不停
+          </button>
+        </div>
       </div>
       <p
         v-if="stopReceipt"
@@ -149,9 +230,15 @@ const visiblePublications = computed(() => collapseRedundantPublications(props.p
       <template v-else-if="receipt?.state === 'available' && receiptInfo">
         <div class="receipt-choice-row">
           <strong class="receipt-choice-badge">{{ receiptInfo.badge }}</strong>
-          <span
-            v-if="receiptInfo.aside"
+          <HandNote
+            v-if="receiptInfo.aside && receiptInfo.asideHand"
+            size="sm"
             class="receipt-hand-aside"
+            >{{ receiptInfo.aside }}</HandNote
+          >
+          <span
+            v-else-if="receiptInfo.aside"
+            class="receipt-note-aside"
             >{{ receiptInfo.aside }}</span
           >
         </div>

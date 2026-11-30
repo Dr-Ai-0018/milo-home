@@ -129,6 +129,16 @@ export async function controls() {
         .getByRole("button", { name: "停下这一次", exact: true })
         .click();
       await page
+        .getByRole("button", { name: "先不停", exact: true })
+        .click();
+      assert.equal(stops.length, 0, "cancelling inline stop confirm must not post");
+      await page
+        .getByRole("button", { name: "停下这一次", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "确定停下", exact: true })
+        .click();
+      await page
         .getByRole("button", { name: "核对停止请求", exact: true })
         .waitFor();
       await page.getByRole("button", { name: "重新读取", exact: true }).click();

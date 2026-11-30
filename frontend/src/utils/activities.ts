@@ -40,54 +40,54 @@ export function describeServiceStatus(
 ): ServiceStatusDisplay {
   if (!service) {
     return {
-      label: '服务情况未知',
+      label: '状态还看不清',
       tone: 'unknown',
-      note: '暂未读到独立活动服务的观察证据。',
+      note: '暂时没读到自主活动的近况记录。',
       expired: false,
     }
   }
   if (!isObservationFresh(service, nowSeconds)) {
     return {
-      label: '服务观察已过期',
+      label: '记录已过有效期',
       tone: 'unknown',
-      note: `上次服务观察（${clockTime(service.observed_at)}）已过期，当前服务状态按未知处理。`,
+      note: `上次核对（${clockTime(service.observed_at)}）已过有效期，现在开没开还不确定。`,
       expired: true,
     }
   }
   if (service.state === 'scheduled') {
     return {
-      label: '活动服务已排班',
+      label: '已经打开',
       tone: 'calm',
-      note: '只在有到期安排或自由机会时才会唤醒，空闲时零调用。',
+      note: '只在到点或有空闲时叫醒米洛，没到点时不会去打扰。',
       expired: false,
     }
   }
   if (service.state === 'disabled') {
     return {
-      label: '活动服务未启用',
+      label: '还没打开',
       tone: 'calm',
       note:
         service.reason === 'not_registered'
-          ? '目前尚未登记活动定时服务。'
-          : '自主活动服务当前处于关闭状态。',
+          ? '自主活动目前还没打开，打开以后才会按时叫醒米洛。'
+          : '自主活动目前是关着的，不会自动叫醒米洛。',
       expired: false,
     }
   }
   if (service.state === 'faulted') {
     return {
-      label: '活动服务出现故障',
+      label: '出了故障',
       tone: 'warn',
       note:
         service.reason === 'last_start_failed'
-          ? '最近一次活动服务启动失败，已锁住新领取，这不是米洛选择休息。'
-          : '自主活动服务报告故障，已暂停自动领取；这不是米洛选择休息。',
+          ? '最近一次没能正常启动，已先停住新安排；这不是米洛自己选了休息。'
+          : '自主活动出了故障，已先停住新安排；这不是米洛自己选了休息。',
       expired: false,
     }
   }
   return {
-    label: '服务情况未知',
+    label: '状态还看不清',
     tone: 'unknown',
-    note: '目前未能确认活动服务的运行状态。',
+    note: '暂时没能确认自主活动现在开没开。',
     expired: false,
   }
 }
@@ -96,20 +96,20 @@ export function describeOpportunity(opp: AutonomousOpportunity | null | undefine
   if (!opp) return ''
   const when = stampTime(opp.due_at)
   if (opp.source === 'free_choice') {
-    return `下一次自由选择机会在 ${when}（届时若没有来信或交办，米洛可以自己挑一件事，也可以歇着）。`
+    return `下一次空闲在 ${when}（到时如果没有来信或交办，米洛可以自己挑一件事，也可以歇着）。`
   }
-  return `已留好下一次查看时间：${when}。`
+  return `约好了下一次回来看看的时间：${when}。`
 }
 
 export function describePublicationPolicy(policy: AutonomousPolicy | null | undefined): string {
-  if (!policy) return '尚未登记自主活动政策。'
+  if (!policy) return '自主活动还没配好。'
   if (policy.publication.mode === 'draft_only') {
-    return '发表权限：默认私密草稿（不会自动对外公开）。'
+    return '只留私密草稿，不会自动对外公开。'
   }
   const kindLabels = policy.publication.kinds
     .map((k) => (k === 'note' ? '近况' : '作品'))
     .join('、')
-  return `发表权限：已授权可自行发表${kindLabels}（仅限活动成果白名单，随时可撤下）。`
+  return `可以自己发表${kindLabels}（只限活动成果），随时可撤下。`
 }
 
 export interface OverviewHeadline {
@@ -130,8 +130,8 @@ export function describeOverviewHeadline(
 
   if (!overviewFresh) {
     return {
-      title: '上次观察已过有效期',
-      body: '当前不能确认米洛是否正在做事或服务是否排班，下方保留历史记录，点“再看一眼”重新核对。',
+      title: '上次看的记录已过有效期',
+      body: '现在还不能确定米洛是不是正在做事，下方保留之前的记录，点“再看一眼”重新核对。',
       tone: 'unknown',
       aside: '旧记录不会假装成此刻还在进行。',
       overviewExpired: true,
@@ -157,18 +157,18 @@ export function describeOverviewHeadline(
 
   if (serviceDisplay.tone === 'warn') {
     return {
-      title: '活动服务遇到故障，暂未自动继续',
+      title: '自主活动出了故障，暂时不会叫醒米洛',
       body: serviceDisplay.note,
       tone: 'warn',
-      aside: '这是服务故障，不是米洛自己选了休息。',
+      aside: '这是出了故障，不是米洛自己选了休息。',
       overviewExpired: false,
     }
   }
 
   if (!overview.policy) {
     return {
-      title: '目前还没有登记自主活动安排',
-      body: '你的账号已有查看资格；等本机登记并启用活动政策后，米洛手边的事会出现在这里。',
+      title: '自主活动还没打开',
+      body: '你的账号已经有查看权限；等这边把自主活动打开以后，米洛手边的事就会出现在这里。',
       tone: 'calm',
       aside: '现在什么都还没开，很安静。',
       overviewExpired: false,
@@ -177,8 +177,8 @@ export function describeOverviewHeadline(
 
   if (!overview.policy.enabled) {
     return {
-      title: '自主活动目前未启用',
-      body: '已有活动政策记录，但现在处于关闭状态；开启前不会安排或唤醒活动轮次。',
+      title: '自主活动还没打开',
+      body: '范围已经配好了，但现在还是关着的；打开以前不会叫醒米洛。',
       tone: 'calm',
       aside: '没有催着每天产出。',
       overviewExpired: false,
@@ -188,7 +188,7 @@ export function describeOverviewHeadline(
   if (overview.policy.starts_paused || overview.readiness.reason === 'paused') {
     return {
       title: '已暂停以后的自主安排',
-      body: '不会再开启新的自主活动轮次；已有的想法和记录都原样保留，也不影响书信、纸条和交办。',
+      body: '不会再叫醒米洛做新的事；已有的想法和记录都原样保留，也不影响书信、纸条和交办。',
       tone: 'calm',
       aside: '什么时候想恢复再点一下就好。',
       overviewExpired: false,
@@ -197,17 +197,17 @@ export function describeOverviewHeadline(
 
   if (overview.readiness.state === 'blocked') {
     const reasons: Record<string, string> = {
-      schedule: '当前不在允许工作的作息时段，等回到作息窗口后再看。',
-      budget: '今日共同额度已用完，等次日再看。',
-      occupancy: '米洛眼下正忙着别的对话或交办，手边的事会排在后面。',
-      capacity: '当前存储容量已到提醒上限，新活动轮次先暂缓。',
-      service_unavailable: '自主活动服务当前不可用，暂未领取新轮次。',
+      schedule: '现在不在米洛的作息时段，等回到工作时间再看。',
+      budget: '今天安排的次数已经用完了，等明天再看。',
+      occupancy: '米洛眼下正忙着回信或交办，手边的事会排在后面。',
+      capacity: '存放空间已经到了提醒上限，新的安排先缓一缓。',
+      service_unavailable: '自主活动这会儿还没打开或暂不可用，不会开始新一轮。',
     }
     return {
-      title: '这会儿暂未开始新轮次',
+      title: '这会儿暂未开始新一轮',
       body:
         ((overview.readiness.reason && reasons[overview.readiness.reason]) ||
-          '当前暂时没有开始新轮次。') + describeOpportunity(overview.next_opportunity),
+          '当前暂时没有开始新一轮。') + describeOpportunity(overview.next_opportunity),
       tone: overview.readiness.reason === 'service_unavailable' ? 'warn' : 'calm',
       aside: '既有的安排不会丢。',
       overviewExpired: false,
@@ -216,18 +216,23 @@ export function describeOverviewHeadline(
 
   if (overview.next_opportunity) {
     const isFree = overview.next_opportunity.source === 'free_choice'
+    const when = stampTime(overview.next_opportunity.due_at)
     if (overview.readiness.state === 'ready') {
       return {
-        title: isFree ? '有一次已到点的自由选择机会' : '有一件打算做的事已到查看时间',
-        body: describeOpportunity(overview.next_opportunity),
+        title: isFree ? `下一次空闲已到点：${when}` : `下一次查看已到点：${when}`,
+        body: isFree
+          ? '现在如果没有来信或交办，米洛可以自己挑一件事，也可以歇着。'
+          : '这件事已经到了约好的时间，等轮到它时会安静接上。',
         tone: 'calm',
         aside: '等轮到它时会安静接上，不造假进度。',
         overviewExpired: false,
       }
     }
     return {
-      title: isFree ? '留了一次自由选择机会' : '留好了下一次查看时间',
-      body: describeOpportunity(overview.next_opportunity),
+      title: isFree ? `下一次空闲：${when}` : `下一次查看：${when}`,
+      body: isFree
+        ? '到时如果没有来信或交办，米洛可以自己挑一件事，也可以歇着。'
+        : '已经记好这个时间，到点再回来看看这件事。',
       tone: 'calm',
       aside: '还没到点，这会儿没有在后台空转。',
       overviewExpired: false,

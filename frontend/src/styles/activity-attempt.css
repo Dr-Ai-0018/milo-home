@@ -18,7 +18,7 @@
 }
 
 .attempt-seq {
-  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--ink);
 }
@@ -52,9 +52,64 @@
   margin-top: var(--space-3);
 }
 
-.attempt-stop-btn {
-  color: var(--atext);
+.text-button.attempt-stop-btn,
+.text-button.attempt-stop-btn[aria-disabled='true'] {
+  color: var(--ink);
+  font-weight: 400;
+  text-decoration-color: var(--rule);
+  text-decoration-thickness: 1px;
+}
+
+.text-button.attempt-stop-btn:hover {
+  color: var(--deep);
+  text-decoration-color: var(--ink);
+}
+
+.attempt-stop-confirm {
+  margin-top: var(--space-3);
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  border-left: 1px solid var(--rule);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.attempt-stop-confirm-note {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.attempt-stop-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.text-button.attempt-stop-confirm-yes,
+.text-button.attempt-stop-confirm-yes[aria-disabled='true'] {
+  color: var(--deep);
   font-weight: 600;
+  text-decoration-color: var(--ink);
+  text-decoration-thickness: 1.5px;
+}
+
+.text-button.attempt-stop-confirm-yes:hover {
+  color: var(--deep);
+  text-decoration-color: var(--deep);
+}
+
+.text-button.attempt-stop-confirm-cancel,
+.text-button.attempt-stop-confirm-cancel[aria-disabled='true'] {
+  color: var(--soft);
+  text-decoration-color: var(--rule);
+  text-decoration-thickness: 1px;
+}
+
+.text-button.attempt-stop-confirm-cancel:hover {
+  color: var(--ink);
+  text-decoration-color: var(--ink);
 }
 
 .attempt-inline-note {
@@ -106,6 +161,16 @@
   font-size: 16px;
   font-weight: 700;
   color: var(--deep);
+}
+
+.receipt-hand-aside {
+  margin: 0;
+}
+
+.receipt-note-aside {
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .receipt-body {

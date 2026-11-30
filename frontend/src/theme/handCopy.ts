@@ -28,4 +28,5 @@ export const handCopy = {
   emptyThread: '本子还是空的，写第一页吧',
   pinned: '钉住了',
   sceneCaption: '窗边留个位置',
+  activityRestAside: '歇着也是正经选择。',
 } as const
