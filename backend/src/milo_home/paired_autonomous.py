@@ -4,7 +4,7 @@ import hashlib
 from types import SimpleNamespace
 
 from .autonomous_protocol import final_result, scope
-from .autonomous_turn_result import result_schema
+from .autonomous_turn_result import is_supported_result_schema
 
 
 def activity_business_state(connection):
@@ -48,7 +48,7 @@ def _partial_protocol(journal, attempt, snapshot):
             or params.get("threadId") != attempt["native_thread_id"]
             or params.get("clientUserMessageId") != attempt["input_id"]
             or params.get("input") != [{"type": "text", "text": attempt["input_text"]}]
-            or params.get("outputSchema") != result_schema(attempt["result_version"])
+            or not is_supported_result_schema(params.get("outputSchema"), attempt["result_version"])
         ):
             raise ValueError("Activity native request differs from its original frozen input")
     if len(starts) > 1:

@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from copy import deepcopy
 from uuid import uuid4
 
 import pytest
@@ -13,12 +14,14 @@ from test_reply_readiness import preparation as preparation
 from test_work_process import fake_units as fake_units
 from test_workspace_backup import commit
 
+from milo_home.autonomous_turn_result import result_schema
 from milo_home.codex_journal import PrivateJournal
 from milo_home.codex_rpc import StdioRpc
 from milo_home.database import Database
 from milo_home.database_inspection import inspect_database
 from milo_home.errors import ApiError
 from milo_home.journal_retention import archive, inspect
+from milo_home.paired_autonomous import _partial_protocol
 from milo_home.paired_backup import capture_generation, rehearse_generation
 from milo_home.workspace_git import git
 
@@ -56,9 +59,14 @@ def capture(case, *, output="archive", **kwargs):
     )
 
 
+@pytest.mark.parametrize("request_format", ["canonical", "strict"])
 def test_rest_is_an_activity_not_a_reply_and_restores_offline_after_original_home_moves(
     backup_case,
+    monkeypatch,
+    request_format,
 ):
+    if request_format == "canonical":
+        monkeypatch.setattr("milo_home.autonomous_delivery.request_result_schema", result_schema)
     execution, root, home, _ = backup_case
     _, worker, _, source = execution
     report = worker.run(source, 60)
@@ -84,6 +92,19 @@ def test_rest_is_an_activity_not_a_reply_and_restores_offline_after_original_hom
         assert result["choice"] == "rest" and result["next_check_at"] is None
     assert requests(execution) == recorded
     assert not restored["execution_binding_verified"] and not restored["protocol_restore_verified"]
+
+
+def test_activity_backup_rejects_schema_mutation_before_acceptance(backup_case):
+    execution, _, _, _ = backup_case
+    _, worker, _, source = execution
+    assert worker.run(source, 60)["outcome"] == "completed"
+    attempt = latest(worker)
+    snapshot = deepcopy(worker.runtime.journal.stream_snapshot(attempt["stream_id"]))
+    for _, event in snapshot["entries"]:
+        if event.get("kind") == "intent" and event["request"]["method"] == "turn/start":
+            event["request"]["params"]["outputSchema"]["title"] = "Unrecognized format"
+    with pytest.raises(ValueError, match="original frozen input"):
+        _partial_protocol(worker.runtime.journal, attempt, snapshot)
 
 
 def test_successful_activity_can_enter_existing_cold_storage_without_running_again(backup_case):
