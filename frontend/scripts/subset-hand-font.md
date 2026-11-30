@@ -27,4 +27,4 @@ rm -- "$workdir/LongCang-Regular.ttf" "$workdir/glyphs.txt"
 rmdir -- "$workdir"
 ```
 
-命令在 `frontend/` 下运行。当前源字体 SHA-256 为 `e5bf2c3f24ef2327c6f136d8f73e2f9dfdf44896fdbeb35a9515f44777bb91bc`，子集约 54 KB、当前文案共 212 个不重复字符。
+命令在 `frontend/` 下运行。当前源字体 SHA-256 为 `e5bf2c3f24ef2327c6f136d8f73e2f9dfdf44896fdbeb35a9515f44777bb91bc`，子集约 52 KB、当前文案共 219 个不重复字符。

@@ -19,8 +19,7 @@
 }
 
 .activities-header {
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--rule);
+  padding-bottom: var(--space-1);
 }
 
 .activities-header-copy {
@@ -45,9 +44,9 @@
 
 .activities-state-note,
 .activities-empty {
-  margin: var(--space-6) 0 0;
-  padding-block: var(--space-6);
-  border-block: 1px dashed var(--rule);
+  margin: var(--space-4) 0 0;
+  padding-block: var(--space-5);
+  border-top: 1px dashed var(--rule);
   color: var(--soft);
   font-size: 15px;
   line-height: 1.7;
@@ -75,20 +74,6 @@
   margin: 0;
 }
 
-.activities-hero {
-  padding-block: var(--space-6);
-  border-bottom: 1px solid var(--rule);
-}
-
-.activities-hero-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--soft);
-  font-size: 13px;
-}
-
 .text-button.activities-refresh-link,
 .text-button.activities-refresh-link:hover,
 .text-button.activities-refresh-link[aria-disabled='true'] {
@@ -104,53 +89,11 @@
   text-decoration-color: var(--ink);
 }
 
-.activities-hero-title {
-  margin: var(--space-2) 0 0;
-  font-size: clamp(21px, 3vw, 26px);
-  font-weight: 700;
-  line-height: 1.32;
-  color: var(--deep);
-}
-
-.activities-hero.is-warn .activities-hero-title {
-  color: var(--error);
-}
-
-.activities-hero-body {
-  margin: var(--space-2) 0 0;
-  color: var(--ink);
-  font-size: 15px;
-  line-height: 1.72;
-}
-
-.activities-hand-aside {
-  margin: var(--space-2) 0 0;
-  color: var(--soft);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.activities-current-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-6);
-  margin-top: var(--space-4);
-}
-
-.activities-current-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
 .activities-policy-strip {
   display: grid;
-  gap: var(--space-3);
-  padding-block: var(--space-4);
-  border-bottom: 1px solid var(--gridline);
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  padding-bottom: var(--space-4);
 }
 
 .policy-line {
@@ -205,7 +148,7 @@
 .activities-rules {
   margin-top: var(--space-8);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--gridline);
+  border-top: 1px solid var(--rule);
   color: var(--soft);
   font-size: 12px;
   line-height: 1.65;
@@ -241,9 +184,7 @@
 }
 
 .activities-page .account-bar.is-foot {
-  margin-top: var(--space-6);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--gridline);
+  margin-top: var(--space-4);
 }
 
 .activities-page .account-bar.is-foot .text-button,
@@ -262,6 +203,8 @@
 .activities-directory,
 .attempts-history {
   margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
 }
 
 .activities-section-heading {
@@ -282,8 +225,8 @@
   border-top: 1px solid var(--gridline);
 }
 
-.activity-item:last-child {
-  border-bottom: 1px solid var(--gridline);
+.activity-item:first-child {
+  border-top: 0;
 }
 
 .activity-row-link {

@@ -78,11 +78,13 @@ try {
     }
   }
   if (!values.filter || values.filter.includes("narrow")) {
-    for (const width of [390, 320]) {
-      for (const view of ["overview", "detail"]) {
+    for (const width of [1440, 390, 320]) {
+      for (const view of width === 1440
+        ? ["overview"]
+        : ["overview", "detail"]) {
         let stopRequests = 0;
         await run(
-          `narrow-confirm-${view}-${width}`,
+          `${width === 1440 ? "desktop" : "narrow"}-confirm-${view}-${width}`,
           async ({ route, url }) => {
             if (!url.pathname.endsWith("/stop")) return false;
             stopRequests++;

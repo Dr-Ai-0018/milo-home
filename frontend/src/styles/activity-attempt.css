@@ -54,6 +54,7 @@
 
 .text-button.attempt-stop-btn,
 .text-button.attempt-stop-btn[aria-disabled='true'] {
+  font-size: 14px;
   color: var(--ink);
   font-weight: 400;
   text-decoration-color: var(--rule);

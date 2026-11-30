@@ -1,0 +1,398 @@
+/* 「今天这页」作息格纸：复用站点纸面、胶带、套印与手写旁白，不引入额外视觉库。 */
+.day-page {
+  margin-top: var(--space-6);
+  padding: 26px 26px 20px 0;
+  overflow: visible;
+}
+
+.day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  flex-wrap: wrap;
+  padding-left: 84px;
+}
+
+.day-date {
+  margin: 0;
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--deep);
+}
+
+.day-date-hand {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 400;
+  color: var(--atext);
+  transform: rotate(-3deg);
+}
+
+.day-seen {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.day-status-line {
+  margin: var(--space-2) 0 0;
+  padding-left: 84px;
+  font-size: 15px;
+  line-height: 1.68;
+  color: var(--deep);
+}
+
+.day-status-line.is-fault {
+  color: var(--error);
+}
+
+/* 24 小时作息与记号总览条（仅视觉装饰，读屏跳过） */
+.day-strip-wrap {
+  margin: 18px 0 6px 84px;
+}
+
+.day-strip {
+  position: relative;
+  height: 34px;
+}
+
+.day-strip-base {
+  position: absolute;
+  inset: 10px 0;
+  border-top: 1.5px solid var(--soft);
+  border-bottom: 1.5px solid var(--soft);
+}
+
+.day-win {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  background: var(--tint);
+}
+
+.day-win.is-down {
+  background: repeating-linear-gradient(135deg, var(--tint) 0 4px, transparent 4px 7px);
+}
+
+.day-mark {
+  position: absolute;
+  top: 13px;
+  bottom: 13px;
+  border-radius: 2px;
+  mix-blend-mode: multiply;
+}
+
+.day-mark.is-done {
+  background: var(--ink);
+}
+
+.day-mark.is-run {
+  background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px);
+  outline: 1.5px solid var(--ink);
+}
+
+.day-mark.is-blot {
+  background: radial-gradient(circle at 45% 50%, var(--soft) 0 50%, transparent 55%);
+  opacity: 0.72;
+}
+
+.day-mark.is-next {
+  top: 11px;
+  bottom: 11px;
+  border: 1.5px dashed var(--ink);
+  background: transparent;
+}
+
+.day-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px solid var(--stamp);
+}
+
+.day-now::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  border: 5px solid transparent;
+  border-top: 6px solid var(--stamp);
+}
+
+.day-page.is-stale .day-mark,
+.day-page.is-stale .day-now {
+  opacity: 0.35;
+}
+.day-page.is-stale .day-now {
+  border-left-style: dashed;
+}
+.day-pause-tape {
+  position: absolute;
+  right: -12px;
+  top: 2px;
+  height: 28px;
+  min-width: 96px;
+  padding-inline: 10px;
+  transform: rotate(-3deg);
+  background: color-mix(in srgb, var(--accent) 46%, transparent);
+  mix-blend-mode: multiply;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.day-pause-tape span {
+  font-family: var(--font-hand);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--deep);
+  white-space: nowrap;
+}
+.day-ticks {
+  position: relative;
+  height: 14px;
+  margin-top: 4px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--soft);
+}
+.day-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.day-ticks span:first-child {
+  transform: translateX(0);
+}
+.day-ticks span:last-child {
+  transform: translateX(-100%);
+}
+.day-clip-note {
+  display: inline-block;
+  margin: var(--space-3) 0 0 84px;
+  padding: 6px 12px;
+  background: var(--tint);
+  border-radius: 2px;
+  transform: rotate(-1.2deg);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--deep);
+}
+/* 日记行：左侧时间页边配半透明页边线 */
+.day-rows {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  position: relative;
+}
+.day-rows::before {
+  content: '';
+  position: absolute;
+  left: 70px;
+  top: -4px;
+  bottom: -4px;
+  width: 0;
+  border-left: 1.5px solid color-mix(in srgb, var(--accent) 58%, transparent);
+}
+.day-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  padding: 10px 0;
+  min-height: 44px;
+}
+.day-row.is-now {
+  background: linear-gradient(
+    90deg,
+    transparent 84px,
+    color-mix(in srgb, var(--accent) 9%, transparent) 84px
+  );
+}
+.day-row.is-new {
+  animation: day-row-write 450ms var(--ease-paper) 1;
+}
+@keyframes day-row-write {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.day-time {
+  font-family: var(--font-num);
+  font-size: 13px;
+  line-height: 24px;
+  color: var(--soft);
+  text-align: right;
+  padding-right: 22px;
+  white-space: nowrap;
+}
+
+.day-row-body {
+  padding-right: 4px;
+  min-width: 0;
+}
+
+.day-what {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.day-blk {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 5px;
+  border-radius: 2px;
+}
+
+.day-blk.is-run {
+  background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px);
+  outline: 1.5px solid var(--ink);
+  outline-offset: -1.5px;
+}
+
+.day-blk.is-next {
+  border: 1.5px dashed var(--ink);
+}
+
+.day-blk.is-blot {
+  background:
+    radial-gradient(circle at 40% 45%, var(--soft) 0 45%, transparent 47%),
+    radial-gradient(circle at 70% 70%, var(--soft) 0 22%, transparent 24%);
+  opacity: 0.72;
+}
+
+.day-row-title {
+  font-weight: 700;
+  color: var(--deep);
+  overflow-wrap: anywhere;
+}
+
+.day-row-result {
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.day-next-box {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1.5px dashed var(--ink);
+  border-radius: 3px;
+  font-weight: 700;
+  color: var(--deep);
+}
+
+.day-row-sub {
+  margin: 4px 0 0 24px;
+  font-size: 13px;
+  line-height: 1.62;
+  color: var(--soft);
+}
+
+.day-row-actions {
+  margin: 6px 0 0 24px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.day-row-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.day-row-sub .day-row-link {
+  min-height: 0;
+  margin-left: 6px;
+  font-size: 13px;
+}
+
+.day-stop-confirm,
+.day-row-note {
+  margin-left: 24px;
+}
+
+.day-service-note {
+  margin: var(--space-3) 0 0;
+  padding-left: 84px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .day-page {
+    padding: 22px 14px 16px 0;
+    --tilt: -0.3deg;
+  }
+
+  .day-head,
+  .day-status-line,
+  .day-service-note {
+    padding-left: 56px;
+  }
+
+  .day-clip-note {
+    margin-left: 56px;
+  }
+
+  .day-strip-wrap {
+    margin-left: 14px;
+  }
+
+  .day-rows::before {
+    left: 46px;
+  }
+
+  .day-row {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .day-row.is-now {
+    background: linear-gradient(
+      90deg,
+      transparent 56px,
+      color-mix(in srgb, var(--accent) 9%, transparent) 56px
+    );
+  }
+
+  .day-time {
+    padding-right: 14px;
+    font-size: 12px;
+  }
+
+  .day-row-sub,
+  .day-row-actions,
+  .day-stop-confirm,
+  .day-row-note {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-row.is-new {
+    animation: none;
+  }
+}
