@@ -15,6 +15,9 @@ import { usePrivateScope } from './usePrivateScope'
 export type EffectiveReplyService = {
   state: ReplyService['state']
   reason: ReplyService['reason']
+  failure_category?: ReplyService['failure_category']
+  failure_at?: ReplyService['failure_at']
+  retry_at?: ReplyService['retry_at']
 }
 
 // 解析持续服务独立证据：缺失、已过期或时间自相矛盾一律降为 unknown，不靠顶层健康推断正常。
@@ -55,7 +58,13 @@ function resolveServiceLifetime(next: Activity): {
     }
   }
   return {
-    service: { state: raw.state, reason: raw.reason },
+    service: {
+      state: raw.state,
+      reason: raw.reason,
+      failure_category: raw.failure_category,
+      failure_at: raw.failure_at,
+      retry_at: raw.retry_at,
+    },
     lifeMs: Math.max(0, validUntil - next.observed_at) * 1000,
   }
 }

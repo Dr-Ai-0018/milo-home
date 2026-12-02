@@ -73,6 +73,16 @@ export function describeServiceStatus(
       expired: false,
     }
   }
+  if (service.state === 'cooldown') {
+    return {
+      label: '等待连接恢复',
+      tone: 'warn',
+      note: service.retry_at
+        ? `连接暂时不稳定，最早 ${clockTime(service.retry_at)} 后再尝试真实安排。`
+        : '连接暂时不稳定，正在等待恢复。',
+      expired: false,
+    }
+  }
   if (service.state === 'faulted') {
     return {
       label: '出了故障',
@@ -155,6 +165,15 @@ export function describeOverviewHeadline(
     }
   }
 
+  if (overview.service?.state === 'cooldown' && !serviceDisplay.expired) {
+    return {
+      title: '连接暂时不稳定，正在等待恢复',
+      body: serviceDisplay.note,
+      tone: 'calm',
+      aside: '已有记录保留，到点后只用真实安排核对连接。',
+      overviewExpired: false,
+    }
+  }
   if (serviceDisplay.tone === 'warn') {
     return {
       title: '自主活动出了故障，暂时不会叫醒米洛',

@@ -1247,9 +1247,15 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "scheduled" | "disabled" | "faulted" | "unknown";
+            state: "scheduled" | "disabled" | "faulted" | "unknown" | "cooldown";
             /** Reason */
-            reason: ("not_registered" | "unavailable" | "last_start_failed") | null;
+            reason: ("not_registered" | "unavailable" | "last_start_failed" | "dependency_cooldown" | "dependency_blocked") | null;
+            /** Failure Category */
+            failure_category?: string | null;
+            /** Failure At */
+            failure_at?: number | null;
+            /** Retry At */
+            retry_at?: number | null;
         };
         /** AutonomousStopInput */
         AutonomousStopInput: {
@@ -1826,6 +1832,23 @@ export interface components {
              * @enum {string}
              */
             reason: "nothing_pending" | "clock_invalid" | "schedule_unconfigured" | "paused" | "resting" | "winding_down" | "processing" | "stopping" | "needs_reconciliation" | "execution_busy" | "blocked" | "retry_wait" | "waiting" | "automatic_unknown";
+            /**
+             * Recovery Pending Count
+             * @default 0
+             */
+            recovery_pending_count: number;
+            /**
+             * Recovery Manual Count
+             * @default 0
+             */
+            recovery_manual_count: number;
+            /**
+             * Recovery Exhausted Count
+             * @default 0
+             */
+            recovery_exhausted_count: number;
+            /** Recovery After */
+            recovery_after?: number | null;
         };
         /** ReplyServiceView */
         ReplyServiceView: {
@@ -1834,17 +1857,23 @@ export interface components {
              * @default unknown
              * @enum {string}
              */
-            state: "unknown" | "scheduled" | "disabled" | "faulted";
+            state: "unknown" | "scheduled" | "disabled" | "faulted" | "cooldown";
             /**
              * Reason
              * @default observation_missing
              * @enum {string}
              */
-            reason: "observation_missing" | "check_current" | "explicitly_disabled" | "execution_fault" | "observation_expired" | "clock_or_boot_invalid";
+            reason: "observation_missing" | "check_current" | "explicitly_disabled" | "execution_fault" | "observation_expired" | "clock_or_boot_invalid" | "dependency_cooldown" | "dependency_blocked" | "publication_pending" | "publication_exhausted";
             /** Observed At */
             observed_at?: number | null;
             /** Valid Until */
             valid_until?: number | null;
+            /** Failure Category */
+            failure_category?: string | null;
+            /** Failure At */
+            failure_at?: number | null;
+            /** Retry At */
+            retry_at?: number | null;
         };
         /** ReplySummary */
         ReplySummary: {

@@ -214,6 +214,16 @@ export function describeDayPageState(
     }
   }
 
+  if (overview.service?.state === 'cooldown' && !serviceInfo.expired) {
+    return {
+      sentence: '连接暂时不稳定，正在等待恢复；已有记录都保留着。',
+      stale: false,
+      paused: !!overview.policy?.starts_paused,
+      notEnabled: false,
+      faulted: false,
+      hasActiveAttempt: false,
+    }
+  }
   if (serviceInfo.tone === 'warn') {
     return {
       sentence: '自主活动出了故障，暂时不会叫醒米洛。',

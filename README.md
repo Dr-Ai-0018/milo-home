@@ -231,6 +231,7 @@ uv run --project backend --frozen milo-home backup-rehearse \
 ## 支持范围与已知边界
 
 原生图片读取与已接纳失败回信的显式续接见 [回信恢复说明](deploy/native-reply-continuation.md)。
+有限网络重试、共享冷却、单次回信恢复及运维命令见 [重试与恢复说明](deploy/retry-recovery-design.md)。需在原绑定上明确登记网络政策后启用；升级数据库不会自动开启。
 缺少原生投递记录的历史隔离失败，只能沿[历史悬信单次补偿](deploy/historical-reply-compensation.md)核实证据并明确授权；私密账本写入v3后须保留兼容读取能力。
 
 - 面向单实例个人站点设计，不提供多租户、网页后台编辑器、公开注册、富文本/CMS、站内搜索或应用 iframe 托管。

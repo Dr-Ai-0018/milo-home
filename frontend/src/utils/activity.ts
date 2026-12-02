@@ -72,7 +72,10 @@ const ACTIVE_WAIT_REASONS = new Set<ReplyQueue['reason']>([
 // 本会话里是否还有可继续进入后续处理的待回消息（不含纯阻断条目）。
 export function hasActionablePending(queue: ReplyQueue | null) {
   if (!queue || queue.clock_invalid || queue.pending_count <= 0) return false
-  return queue.available_count + queue.reserved_count + queue.retry_wait_count > 0
+  return (
+    queue.available_count + queue.reserved_count + queue.retry_wait_count > 0 ||
+    (queue.recovery_pending_count ?? 0) > 0
+  )
 }
 
 // 仅在存在真实可处理待回、或有已到点待续的回访且持续服务证据有效时，才允许有限等待自动回信；
@@ -82,9 +85,13 @@ export function shouldWaitForScheduled(
   service: EffectiveReplyService,
   revisits?: RevisitSummary | null,
 ) {
+  if (service.state === 'cooldown' || service.reason === 'publication_pending') {
+    return hasActionablePending(queue)
+  }
   if (service.state !== 'scheduled') return false
   if (revisits && revisits.ready_count > 0) return true
   if (!queue || !hasActionablePending(queue)) return false
+  if ((queue.recovery_pending_count ?? 0) > 0) return true
   return ACTIVE_WAIT_REASONS.has(queue.reason)
 }
 
@@ -92,17 +99,23 @@ function countText(count: number, unit: string) {
   return count > 1 ? `这 ${count} ${unit}` : `这 1 ${unit}`
 }
 
-function describeMixedCounts(queue: ReplyQueue, unit: string) {
+function describeMixedCounts(queue: ReplyQueue, unit: string, service: EffectiveReplyService) {
   const parts: string[] = []
+  const blocked = Math.max(0, queue.blocked_count - (queue.recovery_pending_count ?? 0))
   const queueable = queue.available_count + queue.retry_wait_count
-  if (queue.reserved_count > 0 && queue.blocked_count > 0) {
+  if (queue.reserved_count > 0 && blocked > 0) {
     parts.push(`${queue.reserved_count} ${unit}正在处理或待核对`)
   }
-  if (queueable > 0 && queue.blocked_count > 0) {
-    parts.push(`${queueable} ${unit}仍可排队等待处理`)
+  if (queueable > 0 && blocked > 0) {
+    parts.push(
+      service.state === 'scheduled'
+        ? `${queueable} ${unit}仍可排队等待处理`
+        : `${queueable} ${unit}新留言已保存，等待服务恢复`,
+    )
   }
-  if (queue.blocked_count > 0 && (queueable > 0 || queue.reserved_count > 0)) {
-    parts.push(`${queue.blocked_count} ${unit}因先前阻断需要恢复（不影响新留言）`)
+  if (blocked > 0 && (queueable > 0 || queue.reserved_count > 0)) {
+    const note = service.state === 'scheduled' ? '；新留言可继续排队' : ''
+    parts.push(`${blocked} ${unit}因先前失败需要核对${note}`)
   }
   if (queue.retry_wait_count > 0 && queue.retry_after) {
     parts.push(`最早可在 ${clockTime(queue.retry_after)} 后再次尝试`)
@@ -127,7 +140,15 @@ function describeServiceNote(
     return hasPending ? '自动回信服务当前已停用，留言会一直安全存着。' : ''
   }
   if (service.state === 'faulted') {
+    if (service.reason === 'publication_exhausted')
+      return '回信结果已保留，自动补保存已到上限，需要核对存储后补存。'
+    if (service.reason === 'publication_pending')
+      return '回信结果已经确认，正在仅补保存；不会重新生成。'
     return '自动回信服务当前有故障，需要恢复后再继续；留言不会丢失，也不代表米洛拒绝回复。'
+  }
+  if (service.state === 'cooldown') {
+    const when = service.retry_at ? `，最早 ${clockTime(service.retry_at)} 后再试` : ''
+    return `连接暂时不稳定，自动处理正在等待恢复${when}；留言已保存。`
   }
   if (service.reason === 'observation_expired' && hasPending) {
     return '自动服务的上次检查已过期，目前看不清是否仍在运行。'
@@ -189,7 +210,7 @@ export function describeConversationStatus(input: ConversationStatusInput): Conv
   }
 
   const serviceNote = describeServiceNote(replyService, replyQueue, processing, revisits)
-  const detail = describeMixedCounts(replyQueue, unit)
+  const detail = describeMixedCounts(replyQueue, unit, replyService)
   const count = countText(replyQueue.pending_count, unit)
   const hasPartialBlocked =
     replyQueue.blocked_count > 0 &&
@@ -208,6 +229,12 @@ export function describeConversationStatus(input: ConversationStatusInput): Conv
     serviceNote,
   })
 
+  if (replyService.reason === 'publication_pending') {
+    return build('回信已经写好，正在等待补保存。', 'waiting')
+  }
+  if (replyService.reason === 'publication_exhausted') {
+    return build('回信结果已保留，需要核对存储后补保存。', 'warn')
+  }
   // 正在处理或停止优先于安静等待。
   if (replyQueue.reason === 'stopping' || processing === 'stopping') {
     return build(describeProcessing('stopping', subject), 'live')
@@ -218,6 +245,34 @@ export function describeConversationStatus(input: ConversationStatusInput): Conv
 
   if (replyQueue.clock_invalid || replyQueue.reason === 'clock_invalid') {
     return build(`${subject}已保存，但时间记录异常，自动处理情况目前看不清。`, 'muted')
+  }
+  if (replyService.state === 'cooldown') {
+    return build(`${count}已经存好，连接恢复后再继续处理。`, 'waiting')
+  }
+  if (replyService.state === 'faulted' && replyQueue.pending_count > 0) {
+    return build(`${count}已经存好，自动回信目前遇到故障。`, 'warn')
+  }
+  if (
+    (replyQueue.recovery_pending_count ?? 0) > 0 &&
+    replyService.state === 'scheduled' &&
+    ![
+      'resting',
+      'paused',
+      'winding_down',
+      'needs_reconciliation',
+      'schedule_unconfigured',
+    ].includes(replyQueue.reason)
+  ) {
+    const when = replyQueue.recovery_after
+      ? `，最早 ${clockTime(replyQueue.recovery_after)} 后再试`
+      : ''
+    return build(`上次连接暂时失败，${count}已安排接着处理${when}。`, 'waiting')
+  }
+  if ((replyQueue.recovery_exhausted_count ?? 0) > 0 && replyQueue.available_count === 0) {
+    return build(`${count}的自动恢复次数已用完，需要核对后再继续。`, 'warn')
+  }
+  if ((replyQueue.recovery_manual_count ?? 0) > 0 && replyQueue.available_count === 0) {
+    return build(`${count}上次处理失败，先核对已经做过的操作，再接着回复。`, 'warn')
   }
 
   const waitingHeadline = {

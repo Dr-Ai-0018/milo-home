@@ -1,0 +1,37 @@
+{
+  "synthetic": true,
+  "description": "API response fragments; timestamps are illustrative and must be shifted together in previews.",
+  "cooldown_service": {
+    "state": "cooldown",
+    "reason": "dependency_cooldown",
+    "observed_at": 1796205600,
+    "valid_until": 1796205660,
+    "failure_category": "transient",
+    "failure_at": 1796205600,
+    "retry_at": 1796205660
+  },
+  "waiting_queue": {
+    "pending_count": 2,
+    "available_count": 1,
+    "reserved_count": 0,
+    "retry_wait_count": 0,
+    "blocked_count": 1,
+    "oldest_pending_at": 1796205500,
+    "retry_after": null,
+    "clock_invalid": false,
+    "reason": "waiting",
+    "recovery_pending_count": 1,
+    "recovery_manual_count": 0,
+    "recovery_exhausted_count": 0,
+    "recovery_after": 1796205630
+  },
+  "sealed_service": {
+    "state": "faulted",
+    "reason": "publication_pending",
+    "observed_at": 1796205600,
+    "valid_until": 1796205660,
+    "failure_category": null,
+    "failure_at": null,
+    "retry_at": null
+  }
+}
