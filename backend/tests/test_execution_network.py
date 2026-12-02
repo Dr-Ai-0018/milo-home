@@ -344,3 +344,54 @@ def test_publication_retry_limit_retains_sealed_result(client, native_reply_case
             connection.execute("SELECT attempts FROM reply_publication_retries").fetchone()[0] == 3
         )
         assert connection.execute("SELECT count(*) FROM reply_execution_results").fetchone()[0] == 1
+
+
+def test_registration_reads_root_journal_before_database_identity_switch(
+    native_reply_case, monkeypatch
+):
+    import os
+    import pwd
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+
+    from milo_home.database_identity import ServiceDatabase
+
+    runtime = enable(native_reply_case, monkeypatch)
+    account = pwd.getpwnam("nobody")
+    directory = Path(tempfile.mkdtemp(prefix="milo-network-service-", dir="/tmp"))
+    path = directory / "home.sqlite3"
+    runtime.database.backup(path)
+    os.chown(path, account.pw_uid, account.pw_gid)
+    os.chown(directory, account.pw_uid, account.pw_gid)
+    runtime.database = ServiceDatabase(path, account.pw_name)
+    # The HTTP fixture has a background thread. Run the actual privilege switch
+    # in an independent synchronous CLI process, as production does.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; from pathlib import Path; "
+            "from milo_home.database_identity import ServiceDatabase; "
+            "from milo_home.codex_journal import PrivateJournal; "
+            "from milo_home.work_runtime import WorkRuntime; "
+            "from milo_home.codex_config import NewawzConfig; "
+            "from milo_home.execution_health import register_entry; "
+            'runtime=WorkRuntime(ServiceDatabase(Path(sys.argv[1]),"nobody"), '
+            "PrivateJournal(Path(sys.argv[2]),initialize=False)); "
+            'register_entry(runtime,NewawzConfig.load(Path(sys.argv[3])),"reply")',
+            str(path),
+            str(runtime.journal.path.parent),
+            str(native_reply_case[0][0][-2]),
+        ],
+        check=True,
+    )
+    assert os.geteuid() == 0 and path.stat().st_uid == account.pw_uid
+    from milo_home.database import Database
+
+    with Database(path).snapshot() as connection:
+        assert (
+            connection.execute("SELECT count(*) FROM execution_dependency_entries").fetchone()[0]
+            == 1
+        )

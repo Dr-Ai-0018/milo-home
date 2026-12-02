@@ -16,12 +16,13 @@ def register_entry(runtime, config, kind):
     if runtime.network_policy is None:
         return
     linked = runtime.journal.business_binding()
+    dependency = dependency_key(runtime, config)
     with runtime.database.connect(write=True) as connection:
         connection.execute(
             "INSERT INTO execution_dependency_entries VALUES (?,?,?,?) "
             "ON CONFLICT(kind,owner_id) DO UPDATE SET dependency=excluded.dependency,"
             "updated_at=excluded.updated_at",
-            (kind, linked.owner_id, dependency_key(runtime, config), int(runtime.clock())),
+            (kind, linked.owner_id, dependency, int(runtime.clock())),
         )
 
 
