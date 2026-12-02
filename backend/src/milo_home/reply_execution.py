@@ -42,7 +42,10 @@ def run_once(
     if not inspecting:
         services.observe("reply", owner, timer_active=timer_active(entry["timer_unit"]))
     if not entry["enabled"] or (
-        entry["fault_code"] and continuation_from is None and historical_reply is None
+        entry["fault_code"]
+        and not (native_home is not None and entry["fault_code"] == "publication_pending")
+        and continuation_from is None
+        and historical_reply is None
     ):
         return {"outcome": "service_disabled_or_faulted"}
     try:

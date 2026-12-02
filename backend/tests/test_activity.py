@@ -42,6 +42,10 @@ def test_activity_tracks_queue_pulse_expiry_and_actual_reply(client):
             "retry_after": None,
             "clock_invalid": False,
             "reason": "schedule_unconfigured",
+            "recovery_pending_count": 0,
+            "recovery_manual_count": 0,
+            "recovery_exhausted_count": 0,
+            "recovery_after": None,
         },
         "automatic_processing": "unknown",
         "reply_service": {
@@ -49,6 +53,9 @@ def test_activity_tracks_queue_pulse_expiry_and_actual_reply(client):
             "reason": "observation_missing",
             "observed_at": None,
             "valid_until": None,
+            "failure_category": None,
+            "failure_at": None,
+            "retry_at": None,
         },
         "reply_summary": {
             "unprocessed_count": 1,

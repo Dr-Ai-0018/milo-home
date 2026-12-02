@@ -15,7 +15,11 @@ from .codex_rpc import ProtocolError
 from .errors import ApiError
 from .execution_budget import reserve_budget
 from .execution_control import execution_busy, working
+from .execution_health import blocking_reason as network_block
+from .execution_health import register_entry
 from .execution_lock import execution_lock
+from .execution_outcomes import observe_outcome
+from .native_failure import ADMINISTRATIVE
 from .service_observation import timer_active
 from .work_credentials import load_credential
 
@@ -68,8 +72,12 @@ def take_next(
             if stop.is_set():
                 return {"outcome": "stop_requested", "turns": 0}
             _original(runtime, entry, lease)
+            register_entry(runtime, config, "activity")
             if not _save_pending(runtime, lease, file_store, public_store):
                 return {"outcome": "activity_outputs_pending", "turns": 0}
+            network = network_block(runtime, config)
+            if network:
+                return {"outcome": network, "turns": 0}
             with runtime.database.connect(write=True) as connection:
                 now = int(runtime.clock())
                 require_service(connection, revision=entry["revision"], starting=True)
@@ -106,12 +114,7 @@ def take_next(
             report = worker.run_locked(
                 choice["key"], seconds, lease=lease, service_revision=entry["revision"]
             )
-            if report["outcome"] in {"failed", "timed_out", "needs_reconciliation"}:
-                services.fault(
-                    "execution_failed"
-                    if report["outcome"] != "needs_reconciliation"
-                    else "needs_reconciliation"
-                )
+            _settle_outcome(worker, config, report, services)
             return {key: report[key] for key in ("outcome", "turns")}
         except ApiError as error:
             if error.code in NORMAL_BLOCKS:
@@ -142,3 +145,31 @@ def _save_pending(runtime, lease, file_store, public_store):
         save_outputs(runtime, row["id"], file_store, public_store, lease)
     with runtime.database.snapshot() as connection:
         return not pending_outputs(connection, limit=1)
+
+
+def _settle_outcome(worker, config, report, services):
+    runtime = worker.runtime
+    evidence = None
+    if runtime.network_policy is not None:
+        row = worker.store.get(report["attempt_id"])
+        if row["stream_id"]:
+            outcome = observe_outcome(
+                runtime,
+                config,
+                "activity",
+                row["id"],
+                row["stream_id"],
+                succeeded=report["outcome"] == "completed",
+                failure_code=row["failure_reason"],
+            )
+            evidence = outcome[1] if outcome else None
+    if report["outcome"] in {"failed", "timed_out", "needs_reconciliation"} and (
+        evidence is None or not evidence.known or evidence.category in ADMINISTRATIVE
+    ):
+        services.fault(
+            "configuration_error"
+            if evidence and evidence.category in ADMINISTRATIVE
+            else "execution_failed"
+            if evidence is None and report["outcome"] != "needs_reconciliation"
+            else "needs_reconciliation"
+        )

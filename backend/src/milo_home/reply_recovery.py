@@ -4,6 +4,7 @@ from .dispatch import DispatchStore
 from .errors import ApiError
 from .native_reply_recovery import reconcile_native_reply
 from .reply_receipts import publish_receipt
+from .reply_recovery_queue import settle_successor
 from .run_transport import unit_empty
 from .runs import RunStore
 from .worker import Worker, validate_unit, worker_lock
@@ -36,6 +37,8 @@ def replay(database, directory, owner, run_id):
             raise ApiError(503, "termination_unknown", "原执行组尚未确认停止，不能补投。")
         worker._remove_credential(run_id)
         published = publish_receipt(database, owner, run_id)
+        if published:
+            settle_successor(database, owned_run(database, owner, run_id))
         lease.verify()
         DispatchStore(database).reconcile()
         return {"outcome": "succeeded" if published else "publication_blocked"}

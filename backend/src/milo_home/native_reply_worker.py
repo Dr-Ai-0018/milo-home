@@ -2,13 +2,19 @@
 
 import sqlite3
 
+from .automatic_queue import automatic_choice
 from .codex_rpc import DeliveryUnknown, ProtocolError, RequestRejected
 from .errors import ApiError
+from .execution_health import blocking_reason, register_entry
+from .execution_outcomes import observe_outcome
 from .journal_capacity import can_admit
+from .management_lease import current_boot
+from .native_failure import ADMINISTRATIVE
 from .native_messages import NativeMessageStore
 from .native_reply_process import NativeReplyProcess
 from .native_reply_results import seal_native_result
 from .reply_receipts import publish_receipt
+from .reply_recovery_queue import arm_recovery, settle_closed, settle_successor
 from .reply_worker import ReplyWorker
 from .work_runtime import configured_native_runtime
 
@@ -27,6 +33,11 @@ class NativeReplyWorker(ReplyWorker):
 
     def _admission_blocker(self, *, lease):
         lease.verify()
+        register_entry(self.native_runtime, self.config, "reply")
+        settle_closed(self.database)
+        network = blocking_reason(self.native_runtime, self.config)
+        if network:
+            return network
         journal = self.native_runtime.journal
         if (
             not can_admit(journal.capacity())
@@ -34,6 +45,62 @@ class NativeReplyWorker(ReplyWorker):
         ):
             return "native_storage_capacity"
         return None
+
+    def _take_recovery(self, timeout, *, lease):
+        if self.native_runtime.network_policy is None:
+            return None
+        with self.database.connect(write=True) as connection:
+            choice = automatic_choice(
+                connection, "reply", self.owner, int(self.store.clock()), current_boot()
+            )
+        if not choice or choice["kind"] != "reply" or not choice["key"].startswith("recovery:"):
+            return None
+        from .native_reply_continuation import continue_locked
+
+        return continue_locked(
+            self, choice["key"].removeprefix("recovery:"), timeout, lease, automatic=True
+        )
+
+    def _retry_publication(self, services, *, lease):
+        if self.native_runtime.network_policy is None:
+            return None
+        with self.database.snapshot() as connection:
+            entry = connection.execute(
+                "SELECT * FROM automatic_services WHERE kind='reply' AND owner_id=?",
+                (self.owner,),
+            ).fetchone()
+        if entry and entry["enabled"] and entry["fault_code"] in {None, "publication_pending"}:
+            from .reply_publication_retry import retry_sealed
+
+            return retry_sealed(self, services, lease)
+        return None
+
+    def _settle_service(self, run, services, *, lease):
+        runtime = self.native_runtime
+        if runtime.network_policy is None:
+            return super()._settle_service(run, services, lease=lease)
+        streams = runtime.journal.list_streams(unit=run["unit_name"] + ".service")
+        if len(streams) != 1:
+            return super()._settle_service(run, services, lease=lease)
+        result = observe_outcome(
+            runtime,
+            self.config,
+            "reply",
+            run["id"],
+            streams[0]["stream"]["id"],
+            succeeded=run["status"] == "succeeded",
+            failure_code=run["failure_code"],
+        )
+        settle_successor(self.database, run)
+        if result is None or run["status"] == "cancelled":
+            return
+        failure_id, evidence = result
+        if not evidence.known:
+            services.fault("reply", self.owner, "needs_reconciliation")
+        elif evidence.category in ADMINISTRATIVE:
+            services.fault("reply", self.owner, "configuration_error")
+        else:
+            arm_recovery(self, run, failure_id, evidence)
 
     def _execute(self, run_id, ticket=None, *, lease):
         if ticket is None or ticket.run_id != run_id:

@@ -49,6 +49,14 @@ for line in sys.stdin:
         if scenario == "lost":
             time.sleep(60)
         send({"id": request["id"], "result": {"turn": turn}})
+        if scenario == "network-failed":
+            error = {
+                "message": "Synthetic timeout",
+                "codexErrorInfo": {"httpConnectionFailed": {"httpStatusCode": 504}},
+            }
+            event("error", turnId=turn_id, error=error, willRetry=False)
+            event("turn/completed", turn={**turn, "status": "failed", "error": error})
+            continue
         if scenario == "wait":
             continue
         for number in range(3):

@@ -53,6 +53,19 @@ class ReplyWorker(Worker):
     def _admission_blocker(self, *, lease):
         return None
 
+    def _take_recovery(self, timeout, *, lease):
+        return None
+
+    def _retry_publication(self, services, *, lease):
+        return None
+
+    def _settle_service(self, run, services, *, lease):
+        if run["status"] not in {"succeeded", "cancelled"}:
+            fault = run["failure_code"]
+            if fault not in {"execution_failed", "configuration_error", "invalid_result"}:
+                fault = "interrupted"
+            services.fault("reply", self.owner, fault)
+
     def _publish_result(self, run_id, result, code, events, ended):
         self.store.checkpoint(run_id)
         if not seal_result(
@@ -80,6 +93,9 @@ class ReplyWorker(Worker):
                     raise
                 return {"outcome": "worker_busy"}
             lease.verify()
+            publication = self._retry_publication(services, lease=lease)
+            if publication is not None:
+                return publication
             self.dispatch.reconcile()
             with self.database.snapshot() as connection:
                 entry = require_entry(connection, "reply", self.owner)
@@ -120,6 +136,9 @@ class ReplyWorker(Worker):
             blocker = self._admission_blocker(lease=lease)
             if blocker:
                 return {"outcome": blocker}
+            recovered = self._take_recovery(timeout, lease=lease)
+            if recovered is not None:
+                return recovered
             ticket = self.dispatch.reserve(timeout)
             if ticket is None:
                 return {"outcome": "waiting_or_other_entry_first"}
@@ -128,9 +147,5 @@ class ReplyWorker(Worker):
             finally:
                 lease.verify()
                 self.dispatch.reconcile()
-            if run["status"] not in {"succeeded", "cancelled"}:
-                fault = run["failure_code"]
-                if fault not in {"execution_failed", "configuration_error", "invalid_result"}:
-                    fault = "interrupted"
-                services.fault("reply", self.owner, fault)
+            self._settle_service(run, services, lease=lease)
             return {"outcome": run["status"]}

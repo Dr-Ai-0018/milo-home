@@ -7,6 +7,7 @@ from .autonomous_services import service_row, service_scope, service_view
 from .errors import ApiError
 from .execution_budget import shared_budget_view, shared_policy
 from .execution_control import execution_busy, working
+from .execution_health import entry_blocked
 
 
 def activity_readiness(connection, policy, source, now, boot):
@@ -38,6 +39,7 @@ def _due(connection, policy, source, now, boot):
         not service_database_matches(connection, entry)
         or not entry_available(entry, now, boot)
         or not service_scope(entry, policy)
+        or entry_blocked(connection, entry["owner_id"], "activity", now)
     ):
         return {"state": "blocked", "reason": "service_unavailable"}
     if execution_busy(connection):

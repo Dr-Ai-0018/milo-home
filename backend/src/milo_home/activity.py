@@ -7,12 +7,14 @@ from pydantic import BaseModel
 
 from .automatic_services import service_database_matches
 from .conversations import ConversationService
+from .execution_health import latest_status
 from .execution_pulse import PULSE_TTL, pulse_consistent
 from .interaction_models import ReplySummary
 from .interaction_timing import ReceptionView, RevisitSummary
 from .management_lease import current_boot, observe_management
 from .reception import observe
 from .reply_decisions import conversation_summary, revisit_summary
+from .reply_recovery_queue import summary as recovery_summary
 from .reply_scope import queue_counts
 from .reply_status import ReplyQueueView, ReplyServiceView, occupancy_reason, queue_view
 from .schedule_policy import describe
@@ -82,6 +84,13 @@ class ActivityService:
             if not service_database_matches(connection, service):
                 service = None
             reception = observe(connection, owner, "reply", now, now + PULSE_TTL)
+            network = latest_status(connection, owner, "reply", now)
+            recovery = recovery_summary(connection, conversation_id, now)
+            publication = connection.execute(
+                "SELECT p.attempts,p.retry_at FROM reply_publication_retries p "
+                "JOIN runs r ON r.id=p.run_id WHERE r.conversation_id=? AND r.status='running'",
+                (conversation_id,),
+            ).fetchone()
         phase = schedule.phase
         if phase == "unconfigured" or state["updated_at"] > now:
             phase = "unknown"
@@ -98,6 +107,8 @@ class ActivityService:
             until = min(until, management_until)
         if counts.retry_after is not None:
             until = min(until, counts.retry_after)
+        if recovery["recovery_after"] is not None:
+            until = min(until, recovery["recovery_after"])
         if revisits.next_due_at is not None and revisits.next_due_at > now:
             until = min(until, revisits.next_due_at)
         if reception is not None:
@@ -117,8 +128,11 @@ class ActivityService:
                 automatic,
                 occupancy,
                 clock_invalid=state["updated_at"] > now,
+                recovery=recovery,
             ),
-            reply_service=reply_service_view(service, owner, now, current_boot()),
+            reply_service=reply_service_view(
+                service, owner, now, current_boot(), network=network, publication=publication
+            ),
             reply_summary=summary,
             reception=reception,
             revisits=revisits,

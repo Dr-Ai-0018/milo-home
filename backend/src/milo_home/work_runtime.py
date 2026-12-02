@@ -16,6 +16,7 @@ from .errors import ApiError
 from .execution_control import execution_busy
 from .execution_lock import ExecutionIdentityError, ExecutionLease
 from .execution_permits import active_window
+from .native_network_policy import read_policy
 from .native_policy import NativePolicyStore
 from .work_access import require_access, require_session, require_task
 from .work_creation_records import guard_registration
@@ -59,6 +60,7 @@ class WorkRuntime:
         self.clock = clock
         self.native_policy_store = NativePolicyStore(journal) if journal is not None else None
         self.native_policy = self.native_policy_store.read() if self.native_policy_store else None
+        self.network_policy = read_policy(database, journal.business_binding()) if journal else None
 
     def conversation_binding(self):
         if self.native_policy is None:
@@ -77,6 +79,11 @@ class WorkRuntime:
 
     def _identity(self, lease: ExecutionLease):
         lease.verify()
+        if (
+            self.journal
+            and read_policy(self.database, self.journal.business_binding()) != self.network_policy
+        ):
+            raise ProtocolError("Network policy changed during this execution context")
         if self.native_policy_store and self.native_policy_store.read() != self.native_policy:
             raise ProtocolError("Native policy changed during this execution context")
         if self.database.path.resolve(strict=True) != lease.canonical:

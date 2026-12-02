@@ -180,6 +180,41 @@ for line in sys.stdin:
         if scenario == "error-before-start":
             event("error", turnId=turn["id"], willRetry=False, error={"message": "synthetic"})
         event("turn/started", turn=turn)
+        if scenario in {
+            "auto-reply-network-failed",
+            "auto-reply-network-effects",
+            "auto-reply-network-429",
+            "auto-reply-network-401",
+            "auto-reply-network-quota",
+            "auto-work-network-failed",
+        }:
+            send({"id": request["id"], "result": {"turn": turn}})
+            if scenario == "auto-reply-network-effects":
+                command = {
+                    "type": "commandExecution",
+                    "id": "effect",
+                    "status": "completed",
+                    "exitCode": 0,
+                }
+                event("item/started", turnId=turn["id"], item=command)
+                event("item/completed", turnId=turn["id"], item=command)
+            error = {
+                "message": "Synthetic upstream failure",
+                "codexErrorInfo": {
+                    "httpConnectionFailed": {
+                        "httpStatusCode": 401
+                        if scenario.endswith("401")
+                        else 429
+                        if scenario.endswith("429")
+                        else 504,
+                    }
+                },
+            }
+            if scenario.endswith("quota"):
+                error["codexErrorInfo"] = "usageLimitExceeded"
+            event("error", turnId=turn["id"], willRetry=False, error=error)
+            event("turn/completed", turn={"id": turn["id"], "status": "failed", "error": error})
+            continue
         if scenario.endswith("-image") or scenario.startswith("image-"):
             image = {"type": "imageView", "id": "image-1", "path": "/synthetic/picture.png"}
             event("item/started", turnId=turn["id"], item=image)

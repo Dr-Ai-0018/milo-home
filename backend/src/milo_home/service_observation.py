@@ -26,7 +26,7 @@ def timer_active(unit):
     )
 
 
-def reply_service_view(row, owner, now, boot):
+def reply_service_view(row, owner, now, boot, *, network=None, publication=None):
     if row is None or row["owner_id"] != owner:
         return ReplyServiceView()
     if not observation_current(row, now, boot):
@@ -42,10 +42,31 @@ def reply_service_view(row, owner, now, boot):
         "observed_at": row["checked_at"],
         "valid_until": row["checked_at"] + SERVICE_TTL,
     }
+    if network:
+        values.update(
+            failure_category=network["category"],
+            failure_at=network["failed_at"],
+            retry_at=network["retry_at"],
+        )
     if row["fault_code"]:
+        if row["fault_code"] == "publication_pending":
+            return ReplyServiceView(
+                state="faulted",
+                reason="publication_exhausted"
+                if publication and publication["attempts"] >= 3
+                else "publication_pending",
+                **values,
+            )
         return ReplyServiceView(state="faulted", reason="execution_fault", **values)
     if not row["enabled"]:
         return ReplyServiceView(state="disabled", reason="explicitly_disabled", **values)
+    if network and network["clock_invalid"]:
+        return ReplyServiceView(reason="clock_or_boot_invalid")
+    if network and network["blocked_reason"]:
+        return ReplyServiceView(state="faulted", reason="dependency_blocked", **values)
+    if network and network["retry_at"]:
+        values["valid_until"] = min(values["valid_until"], network["retry_at"])
+        return ReplyServiceView(state="cooldown", reason="dependency_cooldown", **values)
     if row["timer_active"]:
         return ReplyServiceView(state="scheduled", reason="check_current", **values)
     return ReplyServiceView(reason="observation_missing")

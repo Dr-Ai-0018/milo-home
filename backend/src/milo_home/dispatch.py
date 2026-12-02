@@ -68,6 +68,8 @@ class DispatchStore:
                 )
                 if choice is None or choice["kind"] != "reply":
                     return None
+                if choice["key"].startswith("recovery:"):
+                    return None
                 candidate = next(
                     row for row in plan["candidates"] if candidate_key(row) == choice["key"]
                 )

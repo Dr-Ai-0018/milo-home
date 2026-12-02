@@ -9,6 +9,8 @@ from .codex_rpc import ProtocolError
 from .errors import ApiError
 from .execution_budget import reserve_budget
 from .execution_control import execution_busy, working
+from .execution_health import blocking_reason as network_block
+from .execution_health import register_entry
 from .execution_lock import execution_lock
 from .management_lease import current_boot
 from .reception import require_reception
@@ -138,7 +140,7 @@ def first_queued(connection, owner, session_id, access, *, now=0, decisions=Fals
     return row["id"] if row else None
 
 
-def receive_once(launcher, stop, owner, session_id, seconds, *, credential):
+def receive_once(launcher, stop, owner, session_id, seconds, *, credential, on_outcome=None):
     """Do not wait, reserve idle time, or pick another task after any outcome."""
     runtime = launcher.runtime
     with ExitStack() as stack:
@@ -151,6 +153,10 @@ def receive_once(launcher, stop, owner, session_id, seconds, *, credential):
         if stop.is_set():
             return ReceiveResult("stop_requested")
         original = runtime.check_session_binding(owner, session_id, lease=lease)
+        register_entry(runtime, launcher.config, "work")
+        network = network_block(runtime, launcher.config)
+        if network:
+            return ReceiveResult(network)
         with runtime.database.connect(write=True) as connection:
             now = int(runtime.clock())
             enabled = decisions_enabled(connection, owner)
@@ -192,5 +198,7 @@ def receive_once(launcher, stop, owner, session_id, seconds, *, credential):
             if error.code not in {"reception_closed", "reception_clock_invalid"}:
                 raise
             return ReceiveResult(error.code)
+        if on_outcome is not None:
+            on_outcome(ReceiveResult(result.outcome, task_id, window_id, result.turns), lease)
     WorkRecovery(runtime).replay_results(owner, window_id)
     return ReceiveResult(result.outcome, task_id, window_id, result.turns)

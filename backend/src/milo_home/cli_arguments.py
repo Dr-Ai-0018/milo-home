@@ -9,6 +9,7 @@ from .autonomous_cli import add_commands as add_activity_commands
 from .dev_fixture import SCENARIOS
 from .maintenance_cli import add_commands as add_maintenance_commands
 from .native_session_backup_cli import add_commands as add_native_backup_commands
+from .network_policy_cli import add_commands as add_network_commands
 from .paired_backup_cli import add_commands as add_paired_backup_commands
 from .public_notes_cli import add_commands as add_content_commands
 from .public_works_cli import add_commands as add_public_work_commands
@@ -79,6 +80,7 @@ def build_parser():
     add_work_commands(commands)
     add_workspace_backup_commands(commands)
     add_native_backup_commands(commands)
+    add_network_commands(commands)
     add_paired_backup_commands(commands)
     add_maintenance_commands(commands)
     add_public_work_commands(add_content_commands(commands))

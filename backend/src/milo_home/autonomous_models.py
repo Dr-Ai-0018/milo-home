@@ -137,8 +137,20 @@ class AutonomousAttemptPage(InteractionModel):
 
 
 class AutonomousServiceView(AutonomousObservation):
-    state: Literal["scheduled", "disabled", "faulted", "unknown"]
-    reason: Literal["not_registered", "unavailable", "last_start_failed"] | None
+    state: Literal["scheduled", "disabled", "faulted", "unknown", "cooldown"]
+    reason: (
+        Literal[
+            "not_registered",
+            "unavailable",
+            "last_start_failed",
+            "dependency_cooldown",
+            "dependency_blocked",
+        ]
+        | None
+    )
+    failure_category: str | None = None
+    failure_at: Epoch | None = None
+    retry_at: Epoch | None = None
 
 
 class AutonomousReadiness(InteractionModel):

@@ -8886,7 +8886,8 @@
               "scheduled",
               "disabled",
               "faulted",
-              "unknown"
+              "unknown",
+              "cooldown"
             ],
             "title": "State"
           },
@@ -8897,7 +8898,9 @@
                 "enum": [
                   "not_registered",
                   "unavailable",
-                  "last_start_failed"
+                  "last_start_failed",
+                  "dependency_cooldown",
+                  "dependency_blocked"
                 ]
               },
               {
@@ -8905,6 +8908,43 @@
               }
             ],
             "title": "Reason"
+          },
+          "failure_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Category"
+          },
+          "failure_at": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure At"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
           }
         },
         "additionalProperties": false,
@@ -10633,6 +10673,32 @@
               "automatic_unknown"
             ],
             "title": "Reason"
+          },
+          "recovery_pending_count": {
+            "type": "integer",
+            "title": "Recovery Pending Count",
+            "default": 0
+          },
+          "recovery_manual_count": {
+            "type": "integer",
+            "title": "Recovery Manual Count",
+            "default": 0
+          },
+          "recovery_exhausted_count": {
+            "type": "integer",
+            "title": "Recovery Exhausted Count",
+            "default": 0
+          },
+          "recovery_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery After"
           }
         },
         "type": "object",
@@ -10657,7 +10723,8 @@
               "unknown",
               "scheduled",
               "disabled",
-              "faulted"
+              "faulted",
+              "cooldown"
             ],
             "title": "State",
             "default": "unknown"
@@ -10670,7 +10737,11 @@
               "explicitly_disabled",
               "execution_fault",
               "observation_expired",
-              "clock_or_boot_invalid"
+              "clock_or_boot_invalid",
+              "dependency_cooldown",
+              "dependency_blocked",
+              "publication_pending",
+              "publication_exhausted"
             ],
             "title": "Reason",
             "default": "observation_missing"
@@ -10696,6 +10767,39 @@
               }
             ],
             "title": "Valid Until"
+          },
+          "failure_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Category"
+          },
+          "failure_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure At"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
           }
         },
         "type": "object",

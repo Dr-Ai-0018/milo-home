@@ -6,6 +6,8 @@ import time
 from .codex_config import private_read
 from .codex_rpc import ProtocolError
 from .errors import ApiError
+from .execution_health import require_available
+from .native_network_policy import network_command
 from .work_output import OutputPolicy
 from .work_stop import boot_id
 
@@ -68,7 +70,10 @@ class NativeProcess:
         installed = journal.installation()
         binding = journal.binding()
         journal.bind(binding, self.config, installed)
-        command = installed.command(workspace=binding.cwd)
+        require_available(self.runtime, self.config)
+        command = network_command(
+            self.runtime, self.config, installed.command(workspace=binding.cwd)
+        )
         environment = installed.environment(journal.path.parent, self.config, self.credential)
         policy = OutputPolicy.for_runtime(self.config, self.credential, journal.path.parent)
         self.unit = self.unit_factory.from_reservation(
@@ -88,6 +93,9 @@ class NativeProcess:
         self._record_process(
             "launch_intent",
             native_policy=self.runtime.native_policy.summary(),
+            network_policy=self.runtime.network_policy.summary()
+            if self.runtime.network_policy
+            else None,
             **self.launch_metadata(),
         )
         if private_read(journal.path.parent / "config.toml") != self.config.content:

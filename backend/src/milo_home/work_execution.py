@@ -9,6 +9,8 @@ from .automatic_services import AutomaticServices
 from .codex_config import NewawzConfig
 from .codex_journal import PrivateJournal
 from .config import WorkAttachmentSettings
+from .execution_outcomes import observe_outcome
+from .native_failure import ADMINISTRATIVE
 from .scheduler_cli import StopRequest, stop_signals
 from .work_attachment_store import AttachmentStore
 from .work_credentials import load_credential
@@ -151,14 +153,49 @@ def take_next(launcher, stop, args, credential, controlled):
             return stop.is_set()
 
         launcher.stop_requested = managed_stop
+
+    def settle(report, lease):
+        lease.verify()
+        evidence = None
+        if runtime.network_policy is not None and report.window_id is not None:
+            with runtime.database.snapshot() as connection:
+                row = connection.execute(
+                    "SELECT stream_id FROM execution_start_intents WHERE window_id=?",
+                    (report.window_id,),
+                ).fetchone()
+            if row:
+                outcome = observe_outcome(
+                    runtime,
+                    launcher.config,
+                    "work",
+                    report.window_id,
+                    row[0],
+                    succeeded=report.outcome == "completed",
+                )
+                evidence = outcome[1] if outcome else None
+        if controlled is not None and report.outcome != "completed":
+            if evidence is None or not evidence.known or evidence.category in ADMINISTRATIVE:
+                AutomaticServices(runtime.database, runtime.clock).fault(
+                    "work",
+                    str(args.owner),
+                    "configuration_error"
+                    if evidence and evidence.category in ADMINISTRATIVE
+                    else "needs_reconciliation"
+                    if evidence
+                    else "execution_failed",
+                )
+        lease.verify()
+
     report = receive_once(
-        launcher, stop, str(args.owner), str(args.session), args.timeout, credential=credential
+        launcher,
+        stop,
+        str(args.owner),
+        str(args.session),
+        args.timeout,
+        credential=credential,
+        on_outcome=settle,
     )
     # Omit task and window identifiers from the recurring service journal.
     print(json.dumps({"outcome": report.outcome, "turns": report.turns}))
     if report.task_id is not None and report.outcome != "completed":
-        if controlled is not None:
-            AutomaticServices(runtime.database, runtime.clock).fault(
-                "work", str(args.owner), "execution_failed"
-            )
         raise SystemExit(1)

@@ -13,6 +13,7 @@ from .autonomous_protocol import protocol_proof, seal_result
 from .codex_execution_policy import NativeExecutionPolicy
 from .codex_rpc import DeliveryUnknown, ProtocolError, RequestRejected
 from .errors import ApiError
+from .execution_health import require_available
 from .execution_lock import execution_lock
 from .work_attachment_source import prepare_owned_directories
 
@@ -49,6 +50,7 @@ class AutonomousWorker:
         ):
             raise ValueError("Activities require the existing native auto-review main")
         runtime.verify_execution_rules()
+        require_available(runtime, self.config)
         journal = runtime.journal
         installed = journal.installation()
         journal.bind(journal.binding(), self.config, installed)

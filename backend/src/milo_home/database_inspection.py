@@ -145,6 +145,10 @@ def inspect_constraints(connection, report, version):
         from .activity_billing_constraints import billing_constraints_ok
 
         checks.append(("autonomous_billing", billing_constraints_ok))
+    if version >= 42:
+        from .execution_recovery_integrity import recovery_constraints_ok
+
+        checks.append(("execution_recovery", recovery_constraints_ok))
     for name, check in checks:
         valid = check(connection)
         report[f"{name}_constraints_ok"] = valid

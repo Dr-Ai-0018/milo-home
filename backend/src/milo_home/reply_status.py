@@ -27,10 +27,14 @@ ReplyWaitingReason = Literal[
 
 class ReplyQueueView(ReplyQueueCounts):
     reason: ReplyWaitingReason
+    recovery_pending_count: int = 0
+    recovery_manual_count: int = 0
+    recovery_exhausted_count: int = 0
+    recovery_after: int | None = None
 
 
 class ReplyServiceView(BaseModel):
-    state: Literal["unknown", "scheduled", "disabled", "faulted"] = "unknown"
+    state: Literal["unknown", "scheduled", "disabled", "faulted", "cooldown"] = "unknown"
     reason: Literal[
         "observation_missing",
         "check_current",
@@ -38,9 +42,16 @@ class ReplyServiceView(BaseModel):
         "execution_fault",
         "observation_expired",
         "clock_or_boot_invalid",
+        "dependency_cooldown",
+        "dependency_blocked",
+        "publication_pending",
+        "publication_exhausted",
     ] = "observation_missing"
     observed_at: int | None = None
     valid_until: int | None = None
+    failure_category: str | None = None
+    failure_at: int | None = None
+    retry_at: int | None = None
 
 
 def occupancy_reason(connection, now: int):
@@ -58,7 +69,9 @@ def occupancy_reason(connection, now: int):
     return "needs_reconciliation" if uncertain else "execution_busy"
 
 
-def queue_view(counts, phase, processing, automatic, occupancy, *, clock_invalid=False):
+def queue_view(
+    counts, phase, processing, automatic, occupancy, *, clock_invalid=False, recovery=None
+):
     if not counts.pending_count:
         reason = "nothing_pending"
     elif counts.clock_invalid or clock_invalid:
@@ -87,4 +100,4 @@ def queue_view(counts, phase, processing, automatic, occupancy, *, clock_invalid
         reason = "waiting" if automatic == "enabled" else "automatic_unknown"
     values = counts.model_dump()
     values["clock_invalid"] = counts.clock_invalid or clock_invalid
-    return ReplyQueueView(**values, reason=reason)
+    return ReplyQueueView(**values, reason=reason, **(recovery or {}))

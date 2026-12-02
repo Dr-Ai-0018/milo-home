@@ -16,7 +16,9 @@ from .codex_rpc import ProtocolError, StdioRpc
 from .codex_steer_capability import supports_turn_steer
 from .errors import ApiError
 from .execution_control import ExecutionControl
+from .execution_health import require_available
 from .execution_lock import execution_lock
+from .native_network_policy import network_command
 from .work_attachment_runtime import collect_attachments, prepare_directories
 from .work_coordinator import WorkResult, run_inputs
 from .work_deliverables import collect_deliverable
@@ -87,7 +89,10 @@ class WorkLauncher:
         self.runtime.verify_execution_rules()
         journal = self.runtime.journal
         binding = journal.binding()
-        command = self.installed.command(workspace=binding.cwd)
+        require_available(self.runtime, self.config)
+        command = network_command(
+            self.runtime, self.config, self.installed.command(workspace=binding.cwd)
+        )
         journal.bind(binding, self.config, self.installed)
         environment = self.installed.environment(journal.path.parent, self.config, credential)
         policy = OutputPolicy.for_runtime(self.config, credential, journal.path.parent)
@@ -254,6 +259,9 @@ class _WorkProcess:
         self.checkpoint()
         self._record_process(
             "launch_intent",
+            network_policy=self.runtime.network_policy.summary()
+            if self.runtime.network_policy
+            else None,
             **(
                 {"native_policy": self.runtime.native_policy.summary()}
                 if self.runtime.native_policy is not None

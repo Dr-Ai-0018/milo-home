@@ -4,7 +4,9 @@ from .automatic_services import entry_available, require_entry, service_database
 from .autonomous_queue import activity_candidate
 from .autonomous_services import require_service
 from .errors import ApiError
+from .execution_health import entry_blocked
 from .reception import blocking_reason
+from .reply_recovery_queue import candidate as recovery_candidate
 from .reply_scope import ReplyScope, queue_counts
 from .revisit_queue import candidate_key
 from .wakeup_events import EventPlanner
@@ -59,6 +61,8 @@ def automatic_choice(connection, kind, owner, now, boot, *, session=None, reply_
             continue
         if not entry_available(entry, now, boot, caller=candidate_kind == kind):
             continue
+        if entry_blocked(connection, owner, candidate_kind, now):
+            continue
         if candidate_kind == "work":
             candidate = work_candidate(connection, entry, now)
             if candidate and candidate["ready_at"] <= now:
@@ -77,10 +81,13 @@ def automatic_choice(connection, kind, owner, now, boot, *, session=None, reply_
                 for row in candidates
                 if row["ready_at"] <= now
             )
+            recovery = recovery_candidate(connection, owner, now)
+            if recovery:
+                choices.append(recovery)
     activity = activity_candidate(
         connection, owner, now, boot, caller=kind == "activity", external_ready=bool(choices)
     )
-    if activity:
+    if activity and not entry_blocked(connection, owner, "activity", now):
         choices.append(activity)
     priority = {"reply": 0, "work": 1, "activity": 2}
     return (

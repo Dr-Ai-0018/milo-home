@@ -1,6 +1,7 @@
 """Validate immutable stopped delivery evidence before an explicit continuation."""
 
 from .codex_rpc import ProtocolError
+from .native_failure import TRANSIENT, inspect_failure
 
 
 def require_original(store, connection, scope):
@@ -21,7 +22,11 @@ def require_original(store, connection, scope):
         prior.continuation_from is not None
         or prior.revisit is not None
         or any(getattr(prior, key) != getattr(scope, key) for key in fields)
-        or [event.kind for event in events] != ["sent", "accepted", "stopped"]
+        or [event.kind for event in events]
+        not in (
+            ["sent", "accepted", "stopped"],
+            ["sent", "accepted", "terminal", "stopped"],
+        )
         or events[-1].stop_confirmed is not True
     ):
         raise ProtocolError("Continuation requires the same accepted and stopped original batch")
@@ -35,11 +40,24 @@ def require_original(store, connection, scope):
         for _, entry in snapshot["entries"]
         if entry.get("kind") == "notification"
     ]
-    if any(
-        message.get("method") == "turn/completed"
-        or message.get("params", {}).get("item", {}).get("phase") == "final_answer"
+    final = any(
+        message.get("params", {}).get("item", {}).get("phase") == "final_answer"
         for message in notifications
-    ):
+    )
+    has_terminal = any(message.get("method") == "turn/completed" for message in notifications)
+    if len(events) == 4:
+        failure = inspect_failure(snapshot, prior.native_thread_id)
+        if (
+            events[2].outcome != "failed"
+            or failure.terminal != "failed"
+            or failure.turn_id != events[1].turn_id
+            or failure.category not in TRANSIENT
+            or not failure.known
+            or failure.final_present
+            or final
+        ):
+            raise ProtocolError("Original terminal does not permit a network-failure continuation")
+    elif has_terminal or final:
         raise ProtocolError("Original terminal or final answer must be reconciled first")
     return prior
 

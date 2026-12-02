@@ -11,6 +11,7 @@ from .automatic_services import (
 from .autonomous_storage import policy_row
 from .errors import ApiError
 from .execution_control import execution_busy
+from .execution_health import latest_status
 from .execution_lock import execution_lock
 from .management_lease import current_boot
 
@@ -49,12 +50,26 @@ def service_view(connection, now, boot):
         }
     observed = row["checked_at"] if row["checked_at"] is not None else row["updated_at"]
     values = {"observed_at": observed, "expires_at": observed + SERVICE_TTL}
+    network = latest_status(connection, row["owner_id"], "activity", now)
+    if network:
+        values.update(
+            failure_category=network["category"],
+            failure_at=network["failed_at"],
+            retry_at=network["retry_at"],
+        )
     if not service_database_matches(connection, row) or not observation_current(row, now, boot):
         return {**values, "state": "unknown", "reason": "unavailable"}
     if row["fault_code"]:
         return {**values, "state": "faulted", "reason": "last_start_failed"}
     if not row["enabled"]:
         return {**values, "state": "disabled", "reason": None}
+    if network and network["clock_invalid"]:
+        return {**values, "state": "unknown", "reason": "unavailable"}
+    if network and network["blocked_reason"]:
+        return {**values, "state": "faulted", "reason": "dependency_blocked"}
+    if network and network["retry_at"]:
+        values["expires_at"] = min(values["expires_at"], network["retry_at"])
+        return {**values, "state": "cooldown", "reason": "dependency_cooldown"}
     if not row["timer_active"]:
         return {**values, "state": "unknown", "reason": "unavailable"}
     return {**values, "state": "scheduled", "reason": None}

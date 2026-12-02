@@ -13,7 +13,7 @@ RUN_COMMANDS = {
     "run-status",
     "recover-runs",
 }
-ACCOUNT_COMMANDS = RUN_COMMANDS | {"content", "reception", "revisit", "activity"}
+ACCOUNT_COMMANDS = RUN_COMMANDS | {"content", "reception", "revisit", "activity", "network-policy"}
 
 
 def command_overrides(args):
@@ -48,9 +48,13 @@ def apply_command_defaults(args):
     if command not in ACCOUNT_COMMANDS and not capture and not maintenance:
         return
     configuration = load_configuration()
-    if (command in RUN_COMMANDS or capture or maintenance or activity_execution) and (
-        "app.database" not in configuration.sources
-    ):
+    if (
+        command in RUN_COMMANDS
+        or command == "network-policy"
+        or capture
+        or maintenance
+        or activity_execution
+    ) and ("app.database" not in configuration.sources):
         raise ValueError("Private execution and observation require an explicit database")
 
     def fill(name, key):

@@ -101,12 +101,26 @@ def check_reply_service(
             )
         with database.snapshot() as connection:
             report = inspect_preparation(connection, scope, int(clock()), seconds, boot)
+            service = connection.execute(
+                "SELECT enabled,fault_code FROM automatic_services "
+                "WHERE kind='reply' AND owner_id=?",
+                (owner_id,),
+            ).fetchone()
+            automatic_blockers = []
+            if service is None:
+                automatic_blockers.append("service_not_registered")
+            elif not service["enabled"]:
+                automatic_blockers.append("service_disabled")
+            elif service["fault_code"]:
+                automatic_blockers.append("service_faulted")
             if native_home is None and revisits_enabled(connection, owner_id, int(clock())):
                 blockers.append("native_revisit_receiver_required")
         lease.verify()
     report["blockers"] = blockers + report["blockers"]
     return {
         "ready": not report["blockers"],
+        "automatic_ready": not report["blockers"] and not automatic_blockers,
+        "automatic_blockers": automatic_blockers,
         "execution_available": False,
         "automatic_execution_requested": False,
         "requested_timeout": seconds,
@@ -134,6 +148,11 @@ def native_blockers(database, owner_id, profile, directory, model, clock, lease)
         messages.inspect("00000000-0000-0000-0000-000000000000")
         if runtime.journal.outstanding():
             return ["native_reconciliation_required"]
+        from .execution_health import blocking_reason
+
+        network = blocking_reason(runtime, NewawzConfig.load(profile))
+        if network:
+            return [network]
         if not can_admit(runtime.journal.capacity()) or not messages.capacity()["has_capacity"]:
             return ["native_storage_capacity"]
         return []
