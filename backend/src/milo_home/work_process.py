@@ -19,6 +19,7 @@ from .execution_control import ExecutionControl
 from .execution_health import require_available
 from .execution_lock import execution_lock
 from .native_network_policy import network_command
+from .shared_billing import SharedBilling
 from .work_attachment_runtime import collect_attachments, prepare_directories
 from .work_coordinator import WorkResult, run_inputs
 from .work_deliverables import collect_deliverable
@@ -96,7 +97,21 @@ class WorkLauncher:
         journal.bind(binding, self.config, self.installed)
         environment = self.installed.environment(journal.path.parent, self.config, credential)
         policy = OutputPolicy.for_runtime(self.config, credential, journal.path.parent)
-        return command, environment, policy, execute and supports_turn_steer(self.installed.cli)
+        money = SharedBilling(self.runtime.database, self.runtime.clock)
+        if execute:
+            model = (
+                self.runtime.native_policy.model
+                if self.runtime.native_policy is not None
+                else self.config.model
+            )
+            money.prepare(credential, model)
+        return (
+            command,
+            environment,
+            policy,
+            execute and supports_turn_steer(self.installed.cli),
+            money,
+        )
 
     def run_task(self, owner, task_id, seconds, *, credential):
         """Reserve and execute one fresh saved task under the same host lease."""
@@ -161,7 +176,7 @@ class WorkLauncher:
 
     @contextmanager
     def _open_prepared(self, owner, window_id, lease, prepared, *, execute, limit=None):
-        command, environment, policy, steer_supported = prepared
+        command, environment, policy, steer_supported, money = prepared
         intent = self.runtime.claim_start(owner, window_id, lease=lease)
         live = _WorkProcess(self.runtime, owner, intent, lease, self.stop_requested)
         live.limit = limit
@@ -175,6 +190,7 @@ class WorkLauncher:
                 execute=execute,
                 output_policy=policy,
                 steer_supported=steer_supported,
+                billing=money,
             )
             yield live
         except BaseException:
@@ -239,7 +255,17 @@ class _WorkProcess:
             {"kind": "process", "unit": self.intent.unit_name, "phase": phase, **evidence},
         )
 
-    def start(self, command, environment, config, *, execute, output_policy, steer_supported):
+    def start(
+        self,
+        command,
+        environment,
+        config,
+        *,
+        execute,
+        output_policy,
+        steer_supported,
+        billing=None,
+    ):
         intent = self.intent
         self.unit = DirectUnit.from_reservation(
             unit_name=intent.unit_name,
@@ -299,6 +325,7 @@ class _WorkProcess:
                 output_policy=output_policy,
                 steer_supported=steer_supported,
                 directories=self.directories,
+                billing=billing,
             )
             self.conversation = self.delivery.conversation
         else:
@@ -374,9 +401,11 @@ class _WorkProcess:
             self.lease.verify()
             if self.closed:
                 with self.runtime.database.connect() as connection:
-                    self.outcome = connection.execute(
+                    status = connection.execute(
                         "SELECT status FROM work_tasks WHERE id=?", (self.intent.task_id,)
                     ).fetchone()[0]
+                    if self.outcome != "billing_wait" or status != "queued":
+                        self.outcome = status
                 self.lease.verify()
         finally:
             # Only remove the exact ephemeral file this object created.

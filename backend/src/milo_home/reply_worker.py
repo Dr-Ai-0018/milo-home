@@ -11,6 +11,7 @@ from .reply_readiness import inspect_preparation
 from .reply_receipts import publish_receipt, seal_result
 from .reply_scope import ReplyScope
 from .run_environment import prepare
+from .shared_billing_permits import BILLING_BLOCKS
 from .worker import Worker, worker_lock
 
 
@@ -51,6 +52,13 @@ class ReplyWorker(Worker):
         )
 
     def _admission_blocker(self, *, lease):
+        lease.verify()
+        try:
+            self._prepare_money()
+        except ApiError as error:
+            if error.code not in BILLING_BLOCKS:
+                raise
+            return error.code
         return None
 
     def _take_recovery(self, timeout, *, lease):

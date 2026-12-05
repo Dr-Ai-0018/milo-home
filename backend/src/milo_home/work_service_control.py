@@ -8,6 +8,7 @@ from .automatic_services import AutomaticServices, entry_available, require_entr
 from .codex_rpc import ProtocolError
 from .errors import ApiError
 from .service_observation import timer_active
+from .shared_billing_permits import BILLING_BLOCKS
 
 
 def observe_work_entry(database, owner, session, clock=time.time):
@@ -27,7 +28,9 @@ def observe_work_entry(database, owner, session, clock=time.time):
 def registered_work_errors(database, owner, *, configuration=False, active=True):
     try:
         yield
-    except (ApiError, ProtocolError, OSError, ValueError, sqlite3.Error):
+    except (ApiError, ProtocolError, OSError, ValueError, sqlite3.Error) as error:
+        if isinstance(error, ApiError) and error.code in BILLING_BLOCKS:
+            raise
         with database.snapshot() as connection:
             row = connection.execute(
                 "SELECT * FROM automatic_services WHERE kind='work' AND owner_id=?", (owner,)

@@ -125,6 +125,7 @@ class ExecutionControl:
             "failed",
             "cancelled",
             "timed_out",
+            "billing_wait",
         }:
             raise ValueError("Explicit delivery knowledge and outcome are required")
         with self.database.connect() as connection:
@@ -177,6 +178,12 @@ class ExecutionControl:
                 mark_stopping(connection, window, "clock_rewind", now)
                 return False
             final = outcome
+            if outcome == "billing_wait":
+                from .shared_billing_work import waiting_input
+
+                if waiting_input(connection, window["task_id"]) is None:
+                    raise ValueError("Billing wait requires an unclaimed saved input")
+                final = "queued"
             if now >= window["deadline_at"] or window["stop_reason"] == "timed_out":
                 final = "timed_out"
             elif (
@@ -199,5 +206,6 @@ class ExecutionControl:
                 "UPDATE work_tasks SET status=?,updated_at=? WHERE id=?",
                 (final, now, window["task_id"]),
             )
-            settle_window(connection, window_id, now, outcome=final)
+            if outcome != "billing_wait":
+                settle_window(connection, window_id, now, outcome=final)
             return True

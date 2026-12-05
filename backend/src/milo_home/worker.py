@@ -17,6 +17,9 @@ from .reply_result import ReplyResult
 from .run_environment import codex_arguments, prepare, unit_command
 from .run_transport import execute, stop_unit
 from .runs import RunStore
+from .shared_billing import SharedBilling
+from .shared_billing_permits import reserve as reserve_money
+from .shared_billing_store import configuration as money_configuration
 
 
 @contextmanager
@@ -72,6 +75,35 @@ class Worker:
         self.dispatch = DispatchStore(database, clock, policy=policy, scope=scope)
         self.profile = profile
         self.runtime = runtime
+        self.money = SharedBilling(database, clock)
+
+    def _prepare_money(self):
+        with self.database.snapshot() as connection:
+            if money_configuration(connection) is None:
+                return
+        from .codex_config import NewawzConfig
+
+        config = getattr(self, "config", None) or NewawzConfig.load(self.profile)
+        credential = getattr(self, "credential", None)
+        if credential is None:
+            credential = os.environ.get(config.env_key, "")
+        native = getattr(self, "native_runtime", None)
+        model = native.native_policy.model if native is not None else config.model
+        self.money.prepare(credential, model)
+
+    def _reserve_money(self, run_id):
+        with self.database.connect(write=True) as connection:
+            reserve_money(connection, self.money, "reply", run_id, int(self.store.clock()))
+
+    def _authorize_run(self, run_id, ticket):
+        if ticket is None:
+            return self.store.authorize_launch(run_id)
+        return self.dispatch.authorize_launch(
+            ticket,
+            authorize=lambda connection, now: self.store.authorize_in_transaction(
+                connection, run_id, now
+            ),
+        )
 
     def _prepare_run(self, run_id):
         return prepare(self._base(run_id), self.store.snapshot(run_id), self.profile)
@@ -111,6 +143,7 @@ class Worker:
 
     def wake(self, thread_id: str, timeout: int = 3600) -> dict:
         with worker_lock(self.database, self.runtime) as lease:
+            self._prepare_money()
             run_id = self.store.queue(str(UUID(thread_id)), timeout)
             return self._execute(run_id, lease=lease)
 
@@ -124,6 +157,7 @@ class Worker:
                     return None
                 self._recover_locked(active)
             self.dispatch.reconcile()
+            self._prepare_money()
             ticket = self.dispatch.reserve(timeout)
             if not ticket:
                 return None
@@ -141,6 +175,7 @@ class Worker:
             if run["stop_reason"]:
                 failure_code = "interrupted"
             else:
+                self._reserve_money(run_id)
                 root = self._prepare_run(run_id)
                 lease.verify()
                 failure_code = "interrupted"
@@ -148,11 +183,7 @@ class Worker:
                 remaining = run["deadline_at"] - int(self.store.clock())
                 if remaining <= 0:
                     self.store.stop(run_id, "timed_out")
-                elif (
-                    not run["stop_reason"]
-                    and (ticket is None or self.dispatch.authorize_launch(ticket))
-                    and self.store.authorize_launch(run_id)
-                ):
+                elif not run["stop_reason"] and self._authorize_run(run_id, ticket):
                     failure_code = "execution_failed"
                     command = unit_command(unit, root, min(remaining, 3600), codex_arguments())
                     lease.verify()

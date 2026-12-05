@@ -25,7 +25,10 @@ def next_work(connection, owner, session_id, access, now, *, decisions=False):
     ).fetchall()
     candidates = []
     for row in rows:
-        if row["state"] is None:
+        from .shared_billing_work import waiting_input
+
+        waiting = waiting_input(connection, row["id"])
+        if row["state"] is None or waiting is not None:
             candidates.append(
                 {
                     "id": row["id"],

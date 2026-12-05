@@ -3,6 +3,9 @@
 from dataclasses import dataclass
 
 from .codex_rpc import ProtocolError
+from .errors import ApiError
+from .shared_billing_permits import BILLING_BLOCKS
+from .shared_billing_work import record_wait
 
 
 @dataclass(frozen=True)
@@ -45,7 +48,13 @@ def run_inputs(runtime, owner, intent, *, lease, delivery) -> WorkResult:
             if turns == 0:
                 raise ProtocolError("A fresh task must have an undelivered input")
             return WorkResult("completed", turns)
-        delivery.start(input_id)
+        try:
+            delivery.start(input_id)
+        except ApiError as error:
+            if error.code not in BILLING_BLOCKS:
+                raise
+            record_wait(runtime, intent, input_id, error.code)
+            return WorkResult("billing_wait", turns)
         terminal = delivery.wait()
         turns += 1
         choice = getattr(delivery, "choice", None)

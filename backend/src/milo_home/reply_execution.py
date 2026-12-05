@@ -11,6 +11,7 @@ from .reply_worker import ReplyWorker
 from .revisit_queue import enabled as revisits_enabled
 from .revisit_queue import mark_uncertain
 from .service_observation import timer_active
+from .shared_billing_permits import BILLING_BLOCKS
 from .work_credentials import load_credential
 
 
@@ -89,7 +90,7 @@ def run_once(
         )
         return run_selected(worker, seconds, native_home, continuation_from, historical_reply)
     except ApiError as error:
-        if inspecting:
+        if inspecting or error.code in BILLING_BLOCKS:
             raise
         with database.connect(write=True) as connection:
             mark_uncertain(connection, owner, int(clock()))

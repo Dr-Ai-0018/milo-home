@@ -58,9 +58,7 @@ class NativeReplyProcess(NativeProcess):
         self.checkpoint()
         if self.pulse is not None or not self.unit.ready():
             return False
-        if not self.worker.dispatch.authorize_launch(self.ticket):
-            return False
-        if not self.store.authorize_launch(self.run_id):
+        if not self.worker._authorize_run(self.run_id, self.ticket):
             return False
         self.pulse = self.store.started(self.run_id)
         if not self.pulse:

@@ -14,6 +14,8 @@ from .codex_rpc import ProtocolError
 from .errors import ApiError
 from .execution_budget import held_budget_allows, reserve_budget
 from .execution_control import execution_busy, working
+from .shared_billing_permits import authorize as authorize_money
+from .shared_billing_permits import reserve as reserve_money
 from .work_attachment_source import owned_directories
 
 AUTHORIZATION = ("enabled", "purpose", "workspace_id", "workspace_revision", "publication")
@@ -75,6 +77,7 @@ class AutonomousAdmission:
         self.database = runtime.database
         self.clock = runtime.clock
         self.billing = billing
+        self.money = None
 
     def reserve(self, identity, seconds, *, lease, service_revision=None, delivery=None):
         identity = str(UUID(identity))
@@ -168,6 +171,7 @@ class AutonomousAdmission:
                 ),
             )
             reserve_permit(connection, self.billing, attempt_id, now)
+            reserve_money(connection, self.money, "activity", attempt_id, now)
             result = dict(execution_row(connection, attempt_id))
         runtime._identity(lease)
         return result
@@ -310,6 +314,8 @@ class AutonomousAdmission:
                 or not working(connection, now)
                 or not held_budget_allows(connection, now)
             ):
+                return False
+            if not authorize_money(connection, "activity", attempt_id, now):
                 return False
             changed = connection.execute(
                 "UPDATE autonomous_execution SET authorized_at=? "

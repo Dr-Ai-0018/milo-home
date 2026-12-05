@@ -11,6 +11,7 @@ from .reply_publication import publish_rows
 from .reply_result import ReplyResult
 from .revisit_claims import context, read_claim
 from .run_queue import queue_run
+from .shared_billing_permits import authorize as authorize_money
 
 ACTIVE = ("queued", "running", "stopping")
 
@@ -69,11 +70,27 @@ class RunStore:
 
     def authorize_launch(self, run_id: str) -> bool:
         with self.database.connect(write=True) as connection:
-            now = int(self.clock())
-            run = connection.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone()
-            if not run or not guard_automatic(connection, run, now, require_launch=True):
-                return False
-            return authorize_legacy_launch(connection, run_id, now)
+            return self.authorize_in_transaction(
+                connection, run_id, int(self.clock()), require_dispatch=True
+            )
+
+    def authorize_in_transaction(self, connection, run_id, now, *, require_dispatch=False):
+        """Consume money and legacy permits before the caller records dispatch launch."""
+        if not connection.in_transaction:
+            raise ValueError("Launch authorization requires the original write transaction")
+        run = connection.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone()
+        if not run or not guard_automatic(connection, run, now, require_launch=require_dispatch):
+            return False
+        connection.execute("SAVEPOINT money_launch")
+        if not authorize_legacy_launch(connection, run_id, now):
+            connection.execute("RELEASE money_launch")
+            return False
+        if not authorize_money(connection, "reply", run_id, now):
+            connection.execute("ROLLBACK TO money_launch")
+            connection.execute("RELEASE money_launch")
+            return False
+        connection.execute("RELEASE money_launch")
+        return True
 
     def snapshot(self, run_id: str, *, include_history=True) -> dict:
         with self.database.connect() as connection:

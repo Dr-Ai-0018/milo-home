@@ -6,6 +6,9 @@ from uuid import uuid4
 from .errors import ApiError
 from .execution_budget import held_budget_allows, shared_budget_view, shared_policy
 from .execution_control import mark_stopping, window_row, working
+from .shared_billing_permits import authorize as authorize_money
+from .shared_billing_permits import reserve as reserve_money
+from .shared_billing_permits import unavailable as money_unavailable
 from .work_access import require_task
 from .work_reception import freeze_turn
 from .work_revisits import settle_window
@@ -40,7 +43,7 @@ class ExecutionPermits:
         self.database = database
         self.clock = clock
 
-    def reserve(self, owner: str, window_id: str, input_id: str) -> dict:
+    def reserve(self, owner: str, window_id: str, input_id: str, *, billing=None) -> dict:
         now = int(self.clock())
         with self.database.connect(write=True) as connection:
             window = active_window(connection, owner, window_id, now)
@@ -73,6 +76,7 @@ class ExecutionPermits:
                 "INSERT INTO execution_permits VALUES (?,?,?,?,'reserved',NULL,NULL)",
                 (permit_id, window_id, input_id, now),
             )
+            reserve_money(connection, billing, "work", permit_id, now)
             return dict(permit_row(connection, permit_id))
 
     def consume(
@@ -116,6 +120,8 @@ class ExecutionPermits:
                     (window["task_id"], input_["sequence"]),
                 ).fetchone():
                     return False
+                if not authorize_money(connection, "work", permit_id, now):
+                    raise money_unavailable()
                 connection.execute(
                     "UPDATE work_inputs SET delivery='sending' WHERE id=?", (input_id,)
                 )
@@ -125,6 +131,14 @@ class ExecutionPermits:
                 )
                 connection.execute(
                     "UPDATE execution_windows SET state='running' WHERE id=?", (window["id"],)
+                )
+            elif not authorize_money(connection, "work", permit_id, now):
+                raise money_unavailable()
+            from .shared_billing_store import configuration as money_configuration
+
+            if money_configuration(connection) is not None:
+                connection.execute(
+                    "DELETE FROM shared_billing_work_waits WHERE input_id=?", (input_id,)
                 )
             if freeze_reception:
                 freeze_turn(connection, permit_id, owner)

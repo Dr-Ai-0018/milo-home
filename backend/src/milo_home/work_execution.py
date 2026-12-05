@@ -173,7 +173,7 @@ def take_next(launcher, stop, args, credential, controlled):
                     succeeded=report.outcome == "completed",
                 )
                 evidence = outcome[1] if outcome else None
-        if controlled is not None and report.outcome != "completed":
+        if controlled is not None and report.outcome not in {"completed", "billing_wait"}:
             if evidence is None or not evidence.known or evidence.category in ADMINISTRATIVE:
                 AutomaticServices(runtime.database, runtime.clock).fault(
                     "work",

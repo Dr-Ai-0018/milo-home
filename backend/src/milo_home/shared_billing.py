@@ -1,0 +1,62 @@
+"""A shared gate reads every registered token without altering native profiles or keys."""
+
+import time
+
+from .activity_billing_models import credential_digest
+from .activity_billing_reader import read_snapshot
+from .errors import ApiError
+from .shared_billing_permits import check_available, unavailable
+from .shared_billing_store import SharedBillingStore, configuration, registration
+
+
+class SharedBilling:
+    def __init__(self, database, clock=time.time, *, reader=None):
+        self.database = database
+        self.clock = clock
+        self.reader = reader or read_snapshot
+        self.row = None
+        self.source_key = None
+        self.observation_id = None
+        self.credential = None
+        self.model = None
+
+    def prepare(self, credential, model):
+        self.credential = credential
+        self.model = model
+        self.row = None
+        self.source_key = None
+        self.observation_id = None
+        with self.database.snapshot() as connection:
+            row = configuration(connection)
+        if row is None:
+            return
+        policy = registration(row)
+        digest = credential_digest(credential)
+        source = next((item for item in policy.sources if item.key_sha256 == digest), None)
+        if not policy.enabled or source is None:
+            raise unavailable()
+        try:
+            snapshots = [self.reader(item) for item in policy.sources]
+            observation_id = SharedBillingStore(self.database).observe(
+                row, snapshots, int(self.clock()), model
+            )
+        except (ApiError, ValueError, OSError):
+            raise unavailable() from None
+        self.row = dict(row)
+        self.source_key = source.key
+        self.observation_id = observation_id
+        self.check()
+
+    def refresh(self):
+        if self.credential is None or self.model is None:
+            raise unavailable()
+        self.prepare(self.credential, self.model)
+
+    def check(self):
+        with self.database.snapshot() as connection:
+            current = configuration(connection)
+            if current is None and self.row is None:
+                return
+            if self.row is None or self.observation_id is None:
+                raise unavailable()
+            check_available(connection, self.row, self.observation_id, int(self.clock()))

@@ -15,6 +15,7 @@ from .codex_rpc import DeliveryUnknown, ProtocolError, RequestRejected
 from .errors import ApiError
 from .execution_health import require_available
 from .execution_lock import execution_lock
+from .shared_billing import SharedBilling
 from .work_attachment_source import prepare_owned_directories
 
 LOGGER = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ class AutonomousWorker:
         self.credential = credential
         self.stop_requested = stop_requested
         self.billing = billing
+        self.money = SharedBilling(runtime.database, runtime.clock)
         self.admission = AutonomousAdmission(runtime, billing=billing)
         self.store = AutonomousExecutionStore(runtime.database, runtime.clock)
         self.file_store = file_store
@@ -68,6 +70,8 @@ class AutonomousWorker:
         self._prepare()
         if self.billing is not None:
             self.billing.prepare(self.credential)
+        self.money.prepare(self.credential, self.runtime.native_policy.model)
+        self.admission.money = self.money
         attempt = self.admission.reserve(
             opportunity_id,
             seconds,

@@ -7,6 +7,8 @@ from .work_decisions import latest
 
 
 def ready_task(connection, task, now, *, decisions):
+    from .shared_billing_work import waiting_input
+
     decision = latest(connection, task["id"])
     if task["stop_requested_at"] is not None:
         raise ApiError(409, "work_state_changed", "任务已停止，不能再次领取。")
@@ -15,6 +17,8 @@ def ready_task(connection, task, now, *, decisions):
             409, "work_decision_unsupported", "本入口不能处理新的交办决定，请使用原生接续入口。"
         )
     if task["status"] == "queued":
+        if waiting_input(connection, task["id"]) is not None:
+            return None
         if decision is None:
             return None
         if (

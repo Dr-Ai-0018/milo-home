@@ -27,6 +27,7 @@ class WorkDelivery:
         output_policy=None,
         steer_supported=False,
         directories=None,
+        billing=None,
     ):
         rpc.assert_writer()
         if rpc.sequence or rpc.pending is not None or rpc.broken or rpc.closed:
@@ -41,6 +42,7 @@ class WorkDelivery:
         self.decisions = runtime.native_policy is not None
         self.choice = None
         self.directories = directories
+        self.billing = billing
         self.permits = ExecutionPermits(runtime.database, runtime.clock)
         self.input_id = None
         self.prompt = None
@@ -72,6 +74,8 @@ class WorkDelivery:
         self.runtime.checkpoint(self.owner, self.intent, lease=self.lease)
 
     def _prepare(self, input_id):
+        if self.billing is not None:
+            self.billing.refresh()
         self.runtime.checkpoint(self.owner, self.intent, lease=self.lease)
         now = int(self.runtime.clock())
         with self.runtime.database.connect() as connection:
@@ -107,7 +111,9 @@ class WorkDelivery:
             )
         self.runtime._identity(self.lease)
         self.runtime.journal.require_turn_capacity(self.intent.stream_id)
-        self.permit = self.permits.reserve(self.owner, self.intent.window_id, input_id)
+        self.permit = self.permits.reserve(
+            self.owner, self.intent.window_id, input_id, billing=self.billing
+        )
         self.input_id = input_id
 
     def _authorize(self, input_id):

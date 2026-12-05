@@ -14,6 +14,7 @@ from .execution_health import register_entry
 from .execution_lock import execution_lock
 from .management_lease import current_boot
 from .reception import require_reception
+from .shared_billing_permits import BILLING_BLOCKS
 from .work_access import require_access, require_session
 from .work_queue import decisions_enabled, next_work, observe_due
 from .work_recovery import WorkRecovery
@@ -107,6 +108,10 @@ class WorkReceiver:
                 self.stop.wait(min(self.interval, self.limit.remaining()))
             except ReceiveExpired:
                 return ReceiveResult("wait_expired")
+            except ApiError as error:
+                if error.code not in BILLING_BLOCKS:
+                    raise
+                return ReceiveResult(error.code)
         else:
             return ReceiveResult("stop_requested")
         # Reacquire the same public lock through recovery, as work run does.
@@ -195,7 +200,7 @@ def receive_once(launcher, stop, owner, session_id, seconds, *, credential, on_o
         except ApiError as error:
             # These errors arise before the atomic window reservation. There is
             # no accepted work window or possible delivery to recover here.
-            if error.code not in {"reception_closed", "reception_clock_invalid"}:
+            if error.code not in {"reception_closed", "reception_clock_invalid"} | BILLING_BLOCKS:
                 raise
             return ReceiveResult(error.code)
         if on_outcome is not None:

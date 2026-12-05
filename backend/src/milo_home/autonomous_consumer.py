@@ -21,6 +21,7 @@ from .execution_lock import execution_lock
 from .execution_outcomes import observe_outcome
 from .native_failure import ADMINISTRATIVE
 from .service_observation import timer_active
+from .shared_billing_permits import BILLING_BLOCKS as SHARED_BILLING_BLOCKS
 from .work_credentials import load_credential
 
 NORMAL_BLOCKS = {
@@ -40,6 +41,7 @@ NORMAL_BLOCKS = {
     "execution_clock_rewind",
 }
 NORMAL_BLOCKS |= BILLING_BLOCKS
+NORMAL_BLOCKS |= SHARED_BILLING_BLOCKS
 
 
 def take_next(

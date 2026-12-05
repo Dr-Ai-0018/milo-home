@@ -33,6 +33,9 @@ class NativeReplyWorker(ReplyWorker):
 
     def _admission_blocker(self, *, lease):
         lease.verify()
+        money = super()._admission_blocker(lease=lease)
+        if money:
+            return money
         register_entry(self.native_runtime, self.config, "reply")
         settle_closed(self.database)
         network = blocking_reason(self.native_runtime, self.config)
@@ -105,6 +108,7 @@ class NativeReplyWorker(ReplyWorker):
     def _execute(self, run_id, ticket=None, *, lease):
         if ticket is None or ticket.run_id != run_id:
             raise ProtocolError("Native ordinary replies require their original dispatch ticket")
+        self._reserve_money(run_id)
         live = NativeReplyProcess(self, run_id, ticket, lease=lease)
         result = None
         try:
