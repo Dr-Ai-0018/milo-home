@@ -22,6 +22,33 @@ def unavailable(code="shared_billing_unavailable"):
     return ApiError(503, code, "共同费用尚未核清或额度已用完，暂不开始新一轮；原结果仍可读取。")
 
 
+def current_month_quota(connection, policy, now):
+    rows = connection.execute(
+        "SELECT source_key,quota FROM shared_billing_months WHERE month=?", (month_at(now),)
+    ).fetchall()
+    if {row["source_key"] for row in rows} != {source.key for source in policy.sources}:
+        return None
+    return sum(row["quota"] for row in rows)
+
+
+def pending_elsewhere(connection, *, own_shared=None, activity_attempt_id=None):
+    query = "SELECT 1 FROM shared_billing_admissions WHERE reconciled_by IS NULL"
+    parameters = ()
+    if own_shared is not None:
+        query += " AND (kind!=? OR execution_id!=?)"
+        parameters = own_shared
+    if connection.execute(query + " LIMIT 1", parameters).fetchone():
+        return True
+    return bool(
+        activity_configuration(connection)
+        and connection.execute(
+            "SELECT 1 FROM autonomous_billing_admissions WHERE reconciled_by IS NULL "
+            "AND (? IS NULL OR attempt_id!=?) LIMIT 1",
+            (activity_attempt_id, activity_attempt_id),
+        ).fetchone()
+    )
+
+
 def check_available(connection, row, observation_id, now, *, activity_attempt_id=None):
     policy = registration(row)
     current = configuration(connection)
@@ -36,25 +63,12 @@ def check_available(connection, row, observation_id, now, *, activity_attempt_id
         or not 0 <= now - observed["observed_at"] <= policy.max_age_seconds
     ):
         raise unavailable()
-    if connection.execute(
-        "SELECT 1 FROM shared_billing_admissions WHERE reconciled_by IS NULL LIMIT 1"
-    ).fetchone():
+    if pending_elsewhere(connection, activity_attempt_id=activity_attempt_id):
         raise unavailable("shared_billing_pending")
-    if (
-        activity_configuration(connection)
-        and connection.execute(
-            "SELECT 1 FROM autonomous_billing_admissions WHERE reconciled_by IS NULL "
-            "AND (? IS NULL OR attempt_id!=?) LIMIT 1",
-            (activity_attempt_id, activity_attempt_id),
-        ).fetchone()
-    ):
-        raise unavailable("shared_billing_pending")
-    actual = connection.execute(
-        "SELECT sum(quota),count(*) FROM shared_billing_months WHERE month=?", (month_at(now),)
-    ).fetchone()
-    if actual[1] != len(policy.sources):
+    actual = current_month_quota(connection, policy, now)
+    if actual is None:
         raise unavailable()
-    if actual[0] >= policy.monthly_limit_quota:
+    if actual >= policy.monthly_limit_quota:
         raise unavailable("shared_monthly_budget_exhausted")
 
 
@@ -104,9 +118,21 @@ def authorize(connection, kind, execution_id, now):
         not policy.enabled
         or permit is None
         or permit["authorized_at"] is not None
+        or permit["reconciled_by"] is not None
         or permit["revision"] != row["revision"]
         or permit["month"] != month_at(now)
         or not 0 <= now - permit["observed_at"] <= policy.max_age_seconds
+    ):
+        return False
+    actual = current_month_quota(connection, policy, now)
+    if (
+        actual is None
+        or actual >= policy.monthly_limit_quota
+        or pending_elsewhere(
+            connection,
+            own_shared=(kind, execution_id),
+            activity_attempt_id=execution_id if kind == "activity" else None,
+        )
     ):
         return False
     return (
