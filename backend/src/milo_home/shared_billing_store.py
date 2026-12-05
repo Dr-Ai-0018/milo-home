@@ -1,61 +1,14 @@
 """Registration and retained monthly projections; registration never enables a consumer."""
 
-from .activity_billing_store import configuration as activity_configuration
-from .activity_billing_store import registration as activity_registration
 from .execution_control import execution_busy
 from .execution_lock import execution_lock
+from .shared_billing_configuration import configuration as configuration
+from .shared_billing_configuration import registration as registration
+from .shared_billing_configuration import source_identities as source_identities
+from .shared_billing_legacy import legacy_allowed_models as legacy_allowed_models
+from .shared_billing_legacy import pending_legacy_count
+from .shared_billing_legacy import require_legacy_source as require_legacy_source
 from .shared_billing_models import SharedBillingRegistration
-
-
-def configuration(connection):
-    if not connection.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='shared_billing_policy'"
-    ).fetchone():
-        return None
-    return connection.execute(
-        "SELECT r.* FROM shared_billing_policy p "
-        "JOIN shared_billing_revisions r ON r.revision=p.revision WHERE p.id=1"
-    ).fetchone()
-
-
-def registration(row):
-    return SharedBillingRegistration.model_validate_json(row["body"])
-
-
-def source_identities(policy):
-    return {
-        (str(source.source_id), source.token_id, source.key_sha256) for source in policy.sources
-    }
-
-
-def require_legacy_source(connection, policy):
-    legacy = activity_configuration(connection)
-    if legacy is None:
-        return
-    original = activity_registration(legacy)
-    if (str(original.source_id), original.token_id, original.key_sha256) not in source_identities(
-        policy
-    ) or original.quota_per_usd != policy.quota_per_usd:
-        raise ValueError("Shared billing must retain the original activity billing source")
-
-
-def legacy_allowed_models(connection, legacy, model):
-    row = configuration(connection)
-    if row is None:
-        return (model,)
-    policy = registration(row)
-    source = next(
-        (
-            item
-            for item in policy.sources
-            if (item.source_id, item.token_id, item.key_sha256)
-            == (legacy.source_id, legacy.token_id, legacy.key_sha256)
-        ),
-        None,
-    )
-    if source is None or model not in source.allowed_models:
-        raise ValueError("Activity model is outside the registered shared billing scope")
-    return tuple(source.allowed_models)
 
 
 class SharedBillingStore:
@@ -121,14 +74,7 @@ class SharedBillingStore:
             pending = connection.execute(
                 "SELECT count(*) FROM shared_billing_admissions WHERE reconciled_by IS NULL"
             ).fetchone()[0]
-            legacy = activity_configuration(connection)
-            legacy_pending = (
-                connection.execute(
-                    "SELECT count(*) FROM autonomous_billing_admissions WHERE reconciled_by IS NULL"
-                ).fetchone()[0]
-                if legacy
-                else 0
-            )
+            legacy_pending = pending_legacy_count(connection)
             return {
                 "configured": True,
                 "revision": row["revision"],

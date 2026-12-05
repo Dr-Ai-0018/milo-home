@@ -2,7 +2,7 @@
 
 from .native_messages import NativeMessageStore
 from .native_reply_route import has_native_route
-from .shared_billing_store import configuration
+from .shared_billing_configuration import configuration
 
 
 def retire_unlaunched(worker, run_id, *, lease, reason):

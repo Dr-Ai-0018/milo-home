@@ -1,6 +1,6 @@
 """Preserve queued work across a money wait without creating a new task state."""
 
-from .shared_billing_store import configuration
+from .shared_billing_configuration import configuration
 
 
 def waiting_input(connection, task_id):

@@ -5,8 +5,9 @@ import time
 from .activity_billing_models import credential_digest
 from .activity_billing_reader import read_snapshot
 from .errors import ApiError
+from .shared_billing_configuration import configuration, registration
 from .shared_billing_permits import check_available, unavailable
-from .shared_billing_store import SharedBillingStore, configuration, registration
+from .shared_billing_store import SharedBillingStore
 
 
 class SharedBilling:

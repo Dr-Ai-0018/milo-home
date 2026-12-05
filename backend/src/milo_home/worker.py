@@ -18,9 +18,9 @@ from .run_environment import codex_arguments, prepare, unit_command
 from .run_transport import execute, stop_unit
 from .runs import RunStore
 from .shared_billing import SharedBilling
+from .shared_billing_configuration import configuration as money_configuration
 from .shared_billing_permits import BILLING_BLOCKS
 from .shared_billing_permits import reserve as reserve_money
-from .shared_billing_store import configuration as money_configuration
 
 
 @contextmanager

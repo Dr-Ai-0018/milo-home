@@ -65,7 +65,7 @@ class ActivityBilling:
         return self._observe(snapshot)
 
     def _observe(self, snapshot):
-        from .shared_billing_store import legacy_allowed_models
+        from .shared_billing_legacy import legacy_allowed_models
 
         model = self.runtime.native_policy.model
         with self.runtime.database.snapshot() as connection:

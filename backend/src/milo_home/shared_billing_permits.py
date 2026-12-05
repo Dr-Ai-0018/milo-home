@@ -1,10 +1,10 @@
 """Atomic per-turn money admissions, kept separate from in-flight stop decisions."""
 
 from .activity_billing_models import month_at
-from .activity_billing_store import configuration as activity_configuration
 from .errors import ApiError
+from .shared_billing_configuration import configuration, registration
+from .shared_billing_legacy import pending_legacy_count
 from .shared_billing_models import SharedBillingObservation
-from .shared_billing_store import configuration, registration
 
 BILLING_BLOCKS = {
     "shared_billing_unavailable",
@@ -39,14 +39,7 @@ def pending_elsewhere(connection, *, own_shared=None, activity_attempt_id=None):
         parameters = own_shared
     if connection.execute(query + " LIMIT 1", parameters).fetchone():
         return True
-    return bool(
-        activity_configuration(connection)
-        and connection.execute(
-            "SELECT 1 FROM autonomous_billing_admissions WHERE reconciled_by IS NULL "
-            "AND (? IS NULL OR attempt_id!=?) LIMIT 1",
-            (activity_attempt_id, activity_attempt_id),
-        ).fetchone()
-    )
+    return pending_legacy_count(connection, activity_attempt_id=activity_attempt_id) > 0
 
 
 def check_available(connection, row, observation_id, now, *, activity_attempt_id=None):

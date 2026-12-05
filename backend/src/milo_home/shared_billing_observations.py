@@ -1,11 +1,9 @@
 """Validate complete authoritative observations before recording monotone per-token months."""
 
 from .activity_billing_models import month_at
-from .activity_billing_store import BillingStore
-from .activity_billing_store import configuration as activity_configuration
-from .activity_billing_store import registration as activity_registration
+from .shared_billing_configuration import configuration, registration
+from .shared_billing_legacy import observe_legacy
 from .shared_billing_models import SharedBillingObservation
-from .shared_billing_store import configuration, registration, require_legacy_source
 
 
 def validate_snapshots(policy, snapshots, now, model):
@@ -46,22 +44,7 @@ def observe(database, row, snapshots, now, model):
     ):
         raise unavailable()
     indexed = validate_snapshots(policy, snapshots, now, model)
-    # Keep the original activity ledger and its unsettled permits authoritative.
-    # This does not copy or replace any old registration, observation or month.
-    with database.snapshot() as connection:
-        require_legacy_source(connection, policy)
-        legacy = activity_configuration(connection)
-    if legacy:
-        original = activity_registration(legacy)
-        selected = indexed[f"{original.source_id}:{original.token_id}"]
-        source = next(
-            item
-            for item in policy.sources
-            if item.key == f"{original.source_id}:{original.token_id}"
-        )
-        BillingStore(database).observe(
-            legacy, selected, now, model, allowed_models=source.allowed_models
-        )
+    observe_legacy(database, policy, indexed, now, model)
     observation = SharedBillingObservation(
         version=1,
         observed_at=min(item.observed_at for item in snapshots),

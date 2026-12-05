@@ -134,7 +134,7 @@ class ExecutionPermits:
                 )
             elif not authorize_money(connection, "work", permit_id, now):
                 raise money_unavailable()
-            from .shared_billing_store import configuration as money_configuration
+            from .shared_billing_configuration import configuration as money_configuration
 
             if money_configuration(connection) is not None:
                 connection.execute(
