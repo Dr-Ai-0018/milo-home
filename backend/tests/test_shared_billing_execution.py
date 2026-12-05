@@ -165,7 +165,9 @@ def test_work_initial_unknown_bill_preserves_unclaimed_task_and_zero_processes(
     launch_case, monkeypatch
 ):
     case, runtime, _, launcher, output, _ = launch_case
-    _, policy, state, reader = setup(runtime.database, runtime.clock, credential="synthetic-secret")
+    _, policy, state, reader = setup(
+        runtime.database, runtime.clock, credential="synthetic-secret", model="synthetic-model"
+    )
     monkeypatch.setattr("milo_home.shared_billing.read_snapshot", reader)
     state[policy.sources[1].key]["observed_at"] = int(runtime.clock()) - 11
     task = create(case[0])
@@ -183,7 +185,9 @@ def test_work_expiry_at_send_returns_unclaimed_input_without_false_delivery(
     monkeypatch,
 ):
     case, runtime, _, launcher, output, _ = launch_case
-    _, _, _, reader = setup(runtime.database, runtime.clock, credential="synthetic-secret")
+    _, _, _, reader = setup(
+        runtime.database, runtime.clock, credential="synthetic-secret", model="synthetic-model"
+    )
     monkeypatch.setattr("milo_home.shared_billing.read_snapshot", reader)
     authorize = WorkDelivery._authorize
 

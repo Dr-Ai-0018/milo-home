@@ -25,7 +25,7 @@ def validate_snapshots(policy, snapshots, now, model):
             or item.expires_at != -1
             and item.expires_at <= now
             or not 0 <= now - item.observed_at <= policy.max_age_seconds
-            or any(value != model for value in item.models)
+            or any(value not in source.allowed_models for value in item.models)
             or item.used_quota != item.total
             or any(month.month > month_at(now) for month in item.months)
         ):
@@ -54,7 +54,14 @@ def observe(database, row, snapshots, now, model):
     if legacy:
         original = activity_registration(legacy)
         selected = indexed[f"{original.source_id}:{original.token_id}"]
-        BillingStore(database).observe(legacy, selected, now, model)
+        source = next(
+            item
+            for item in policy.sources
+            if item.key == f"{original.source_id}:{original.token_id}"
+        )
+        BillingStore(database).observe(
+            legacy, selected, now, model, allowed_models=source.allowed_models
+        )
     observation = SharedBillingObservation(
         version=1,
         observed_at=min(item.observed_at for item in snapshots),

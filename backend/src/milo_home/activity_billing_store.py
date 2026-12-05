@@ -52,8 +52,9 @@ class BillingStore:
             )
         return {"revision": revision, "enabled": policy.enabled}
 
-    def observe(self, row, snapshot, now, model):
+    def observe(self, row, snapshot, now, model, *, allowed_models=None):
         policy = registration(row)
+        models = (model,) if allowed_models is None else tuple(allowed_models)
         identity = self.database.path.stat()
         if (
             (identity.st_dev, identity.st_ino) != (row["database_device"], row["database_inode"])
@@ -67,7 +68,8 @@ class BillingStore:
             or snapshot.expires_at != -1
             and snapshot.expires_at <= now
             or not 0 <= now - snapshot.observed_at <= policy.max_age_seconds
-            or any(item != model for item in snapshot.models)
+            or not models
+            or any(item not in models for item in snapshot.models)
             or snapshot.used_quota != snapshot.total
         ):
             raise unavailable()

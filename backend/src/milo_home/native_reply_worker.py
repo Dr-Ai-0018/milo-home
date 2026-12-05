@@ -108,7 +108,8 @@ class NativeReplyWorker(ReplyWorker):
     def _execute(self, run_id, ticket=None, *, lease):
         if ticket is None or ticket.run_id != run_id:
             raise ProtocolError("Native ordinary replies require their original dispatch ticket")
-        self._reserve_money(run_id)
+        if not self._reserve_money(run_id, lease=lease):
+            return self.store.get(run_id)
         live = NativeReplyProcess(self, run_id, ticket, lease=lease)
         result = None
         try:

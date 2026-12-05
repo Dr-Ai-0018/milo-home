@@ -1,5 +1,6 @@
 """An explicit aggregate over immutable authoritative token identities."""
 
+import re
 from pathlib import Path
 from uuid import UUID
 
@@ -14,6 +15,7 @@ class BillingSource(InteractionModel):
     token_id: int = Field(strict=True, gt=0)
     key_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     reader: Path
+    allowed_models: list[str] = Field(min_length=1, max_length=64)
 
     @property
     def key(self):
@@ -27,6 +29,10 @@ class BillingSource(InteractionModel):
             or any(ord(character) < 32 for character in str(self.reader))
         ):
             raise ValueError("Billing reader must have a canonical absolute path")
+        if len(set(self.allowed_models)) != len(self.allowed_models) or any(
+            not re.fullmatch(r"[^\s\x00-\x1f*?]{1,200}", model) for model in self.allowed_models
+        ):
+            raise ValueError("Billing models must be unique explicit model identities")
         return self
 
 

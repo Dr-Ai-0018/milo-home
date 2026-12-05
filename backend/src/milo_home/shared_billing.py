@@ -33,7 +33,7 @@ class SharedBilling:
         policy = registration(row)
         digest = credential_digest(credential)
         source = next((item for item in policy.sources if item.key_sha256 == digest), None)
-        if not policy.enabled or source is None:
+        if not policy.enabled or source is None or model not in source.allowed_models:
             raise unavailable()
         try:
             snapshots = [self.reader(item) for item in policy.sources]

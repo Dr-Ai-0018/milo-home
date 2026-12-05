@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "enabled": false,
+  "quota_per_usd": 500000,
+  "monthly_limit_quota": 50000000,
+  "max_age_seconds": 10,
+  "settlement_seconds": 30,
+  "sources": [
+    {
+      "source_id": "10000000-0000-4000-8000-000000000001",
+      "token_id": 200,
+      "key_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reader": "/path/to/private/read-activity-billing",
+      "allowed_models": ["gpt-6.2-sol"]
+    },
+    {
+      "source_id": "10000000-0000-4000-8000-000000000002",
+      "token_id": 201,
+      "key_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "reader": "/path/to/private/read-conversation-billing",
+      "allowed_models": ["gpt-6.2-sol", "gpt-6.2-astra"]
+    }
+  ]
+}

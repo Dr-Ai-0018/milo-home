@@ -58,12 +58,21 @@ class ActivityBilling:
         if not self.policy.enabled or credential_digest(credential) != self.policy.key_sha256:
             raise unavailable()
         snapshot = self.reader(self.policy)
-        self.observation_id = BillingStore(self.runtime.database).observe(
-            self.row, snapshot, int(self.runtime.clock()), self.runtime.native_policy.model
-        )
+        self.observation_id = self._observe(snapshot)
 
     def observe(self):
         snapshot = self.reader(self.policy)
+        return self._observe(snapshot)
+
+    def _observe(self, snapshot):
+        from .shared_billing_store import legacy_allowed_models
+
+        model = self.runtime.native_policy.model
+        with self.runtime.database.snapshot() as connection:
+            try:
+                models = legacy_allowed_models(connection, self.policy, model)
+            except ValueError:
+                raise unavailable() from None
         return BillingStore(self.runtime.database).observe(
-            self.row, snapshot, int(self.runtime.clock()), self.runtime.native_policy.model
+            self.row, snapshot, int(self.runtime.clock()), model, allowed_models=models
         )

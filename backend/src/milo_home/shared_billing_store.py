@@ -39,6 +39,25 @@ def require_legacy_source(connection, policy):
         raise ValueError("Shared billing must retain the original activity billing source")
 
 
+def legacy_allowed_models(connection, legacy, model):
+    row = configuration(connection)
+    if row is None:
+        return (model,)
+    policy = registration(row)
+    source = next(
+        (
+            item
+            for item in policy.sources
+            if (item.source_id, item.token_id, item.key_sha256)
+            == (legacy.source_id, legacy.token_id, legacy.key_sha256)
+        ),
+        None,
+    )
+    if source is None or model not in source.allowed_models:
+        raise ValueError("Activity model is outside the registered shared billing scope")
+    return tuple(source.allowed_models)
+
+
 class SharedBillingStore:
     def __init__(self, database):
         self.database = database

@@ -18,6 +18,7 @@ from .run_environment import codex_arguments, prepare, unit_command
 from .run_transport import execute, stop_unit
 from .runs import RunStore
 from .shared_billing import SharedBilling
+from .shared_billing_permits import BILLING_BLOCKS
 from .shared_billing_permits import reserve as reserve_money
 from .shared_billing_store import configuration as money_configuration
 
@@ -91,9 +92,19 @@ class Worker:
         model = native.native_policy.model if native is not None else config.model
         self.money.prepare(credential, model)
 
-    def _reserve_money(self, run_id):
-        with self.database.connect(write=True) as connection:
-            reserve_money(connection, self.money, "reply", run_id, int(self.store.clock()))
+    def _reserve_money(self, run_id, *, lease):
+        try:
+            with self.database.connect(write=True) as connection:
+                reserve_money(connection, self.money, "reply", run_id, int(self.store.clock()))
+        except ApiError as error:
+            if error.code not in BILLING_BLOCKS:
+                raise
+            from .reply_billing_abort import retire_unlaunched
+
+            if not retire_unlaunched(self, run_id, lease=lease, reason=error.code):
+                raise
+            return False
+        return True
 
     def _authorize_run(self, run_id, ticket):
         if ticket is None:
@@ -175,7 +186,8 @@ class Worker:
             if run["stop_reason"]:
                 failure_code = "interrupted"
             else:
-                self._reserve_money(run_id)
+                if not self._reserve_money(run_id, lease=lease):
+                    return self.store.get(run_id)
                 root = self._prepare_run(run_id)
                 lease.verify()
                 failure_code = "interrupted"

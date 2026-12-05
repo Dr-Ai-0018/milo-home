@@ -28,12 +28,14 @@ def setup(database, clock, *, credential="synthetic-one", model="gpt-6.2-sol", l
         token_id=legacy.token_id if legacy else 200,
         key_sha256=legacy.key_sha256 if legacy else credential_digest(credential),
         reader=Path("/synthetic/reader-one"),
+        allowed_models=[model],
     )
     other = BillingSource(
         source_id=uuid4(),
         token_id=201,
         key_sha256=credential_digest("synthetic-two"),
         reader=Path("/synthetic/reader-two"),
+        allowed_models=[model],
     )
     policy = SharedBillingRegistration(
         version=1,

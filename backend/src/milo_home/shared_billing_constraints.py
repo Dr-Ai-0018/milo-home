@@ -27,6 +27,7 @@ def shared_billing_constraints_ok(connection):
                     item.key_sha256 != sources[key].key_sha256
                     or item.quota_per_usd != policy.quota_per_usd
                     or item.used_quota != item.total
+                    or any(model not in sources[key].allowed_models for model in item.models)
                     for key, item in snapshots.items()
                 )
             ):
