@@ -25,6 +25,11 @@ def private_output(path: Path) -> Path:
 
 
 def handle_independent(args):
+    if args.command == "house-alert" and args.house_alert_action == "credential":
+        from .house_alert_cli import create_credential
+
+        create_credential(args.out)
+        return True
     if args.command == "config-check":
         print(json.dumps(configuration_report(), ensure_ascii=False))
         return True
@@ -77,7 +82,15 @@ def handle_independent(args):
 def database_context(settings, args):
     database = Database(settings.database, paths=settings.paths)
     runtime = None
-    if args.command in {"reception", "revisit", "content", "activity", "network-policy"}:
+    if args.command in {
+        "reception",
+        "revisit",
+        "content",
+        "activity",
+        "network-policy",
+        "house-alert",
+        "budget",
+    }:
         if args.run_directory:
             raise ValueError("Interaction control does not use a private execution directory")
         if args.database_user:
@@ -109,6 +122,16 @@ def database_context(settings, args):
 
 
 def handle_before_initialization(database, runtime, settings, args):
+    if args.command == "budget":
+        from .budget_cli import handle
+
+        handle(database, args)
+        return True
+    if args.command == "house-alert":
+        from .house_alert_cli import handle
+
+        handle(database, args)
+        return True
     if args.command == "network-policy":
         from .network_policy_cli import handle
 

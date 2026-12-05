@@ -149,6 +149,14 @@ def inspect_constraints(connection, report, version):
         from .execution_recovery_integrity import recovery_constraints_ok
 
         checks.append(("execution_recovery", recovery_constraints_ok))
+    if version >= 43:
+        from .house_alert_integrity import constraints_ok as house_alert_constraints_ok
+
+        checks.append(("house_alert", house_alert_constraints_ok))
+    if version >= 44:
+        from .shared_billing_constraints import shared_billing_constraints_ok
+
+        checks.append(("shared_billing", shared_billing_constraints_ok))
     for name, check in checks:
         valid = check(connection)
         report[f"{name}_constraints_ok"] = valid

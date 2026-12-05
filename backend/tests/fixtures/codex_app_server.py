@@ -101,6 +101,17 @@ for line in sys.stdin:
                 reply_text = "not a structured work choice"
             if scenario == "auto-work-sensitive":
                 reply_text = reply_text.replace("合成工作回执", "synthetic-private-file-key")
+        if scenario.startswith("auto-house"):
+            payload = json.loads(request["params"]["input"][0]["text"].rsplit("\n", 1)[-1])
+            reply_text = json.dumps(
+                {
+                    "version": 3,
+                    "source": "house_alerts",
+                    "event_ids": payload["house_alerts"]["event_ids"],
+                    "body": "合成值守回执，未执行任何处置。",
+                },
+                ensure_ascii=False,
+            )
         if scenario.startswith("auto-reply"):
             turn["id"] = "native-" + request["params"]["clientUserMessageId"]
             payload = json.loads(request["params"]["input"][0]["text"].rsplit("\n", 1)[-1])
@@ -322,10 +333,13 @@ for line in sys.stdin:
                 )
                 path.write_text(content, encoding="utf-8")
         if not scenario.startswith("steer-") and scenario not in {"interrupt", "unknown-item"}:
-            event("item/started", item={"type": "commandExecution", "id": "tool"})
-            event(
-                "item/completed", turnId=turn["id"], item={"type": "commandExecution", "id": "tool"}
-            )
+            if not scenario.startswith("auto-house"):
+                event("item/started", item={"type": "commandExecution", "id": "tool"})
+                event(
+                    "item/completed",
+                    turnId=turn["id"],
+                    item={"type": "commandExecution", "id": "tool"},
+                )
             event(
                 "item/completed",
                 turnId=turn["id"],

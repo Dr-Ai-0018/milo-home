@@ -98,6 +98,11 @@ class RunStore:
             run = connection.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
             if not run:
                 raise ValueError("Missing run snapshot")
+            from .house_alert_input import snapshot as alert_snapshot
+
+            alert = alert_snapshot(connection, run)
+            if alert is not None:
+                return alert
             selected = connection.execute(
                 "SELECT messages.id, messages.role, messages.body, messages.sequence, "
                 "messages.created_at, messages.in_reply_to "

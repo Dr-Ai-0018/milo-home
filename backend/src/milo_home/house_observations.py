@@ -19,8 +19,8 @@ class Observation(InputModel):
     target_id: Slug = Field(max_length=128)
     condition: Slug = Field(max_length=64)
     state: ObservationState
-    observed_at: int = Field(strict=True, ge=0)
-    expires_at: int = Field(strict=True, ge=0)
+    observed_at: int = Field(strict=True, ge=0, le=2**63 - 1)
+    expires_at: int = Field(strict=True, ge=0, le=2**63 - 1)
     summary: str = Field(min_length=1, max_length=400)
     metrics: dict[MetricKey, MetricValue] = Field(default_factory=dict, max_length=16)
 

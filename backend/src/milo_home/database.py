@@ -51,6 +51,8 @@ MIGRATIONS = (
     (40, "040_autonomous_content_actions.sql"),
     (41, "041_autonomous_billing.sql"),
     (42, "042_execution_recovery.sql"),
+    (43, "043_house_alerts.sql"),
+    (44, "044_shared_billing.sql"),
 )
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1][0]
 RECORD_TABLES = (
@@ -159,6 +161,19 @@ RECORD_TABLES = (
     "execution_dependency_entries",
     "reply_publication_retries",
     "reply_recovery_admissions",
+    "house_alert_revisions",
+    "house_alert_policy",
+    "house_alert_states",
+    "house_alert_events",
+    "house_alert_intake",
+    "house_alert_run_events",
+    "house_alert_receipts",
+    "shared_billing_revisions",
+    "shared_billing_policy",
+    "shared_billing_observations",
+    "shared_billing_months",
+    "shared_billing_admissions",
+    "shared_billing_work_waits",
 )
 
 

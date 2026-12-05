@@ -70,7 +70,7 @@ class NativeMessageStore:
                 if scope.continuation_from is None:
                     connection.executemany(
                         "INSERT INTO messages VALUES (?,?)",
-                        [(str(identity), str(scope.run_id)) for identity in scope.message_ids],
+                        [(str(identity), str(scope.run_id)) for identity in scope.delivery_ids],
                     )
                 if scope.revisit is not None:
                     connection.execute(
@@ -141,7 +141,7 @@ class NativeMessageStore:
                 (str(scope.continuation_from or scope.run_id),),
             )
         }
-        if ids != set(scope.message_ids):
+        if ids != set(scope.delivery_ids):
             raise ProtocolError("Native message routing evidence differs")
         if scope.continuation_from is not None:
             from .native_continuation_evidence import require_original

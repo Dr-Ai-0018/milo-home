@@ -117,6 +117,8 @@ def continue_locked(worker, original_id, timeout, lease, *, automatic=False):
     original = links.inspect(original_id)
     if original is None:
         raise ProtocolError("Original delivery evidence is missing")
+    if original[0].house_alerts is not None:
+        raise ProtocolError("Machine observations cannot use ordinary message continuation")
     probe = original[0].model_copy(
         update={"run_id": UUID(int=0), "continuation_from": original[0].run_id}
     )

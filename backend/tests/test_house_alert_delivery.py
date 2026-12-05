@@ -1,0 +1,118 @@
+"""Synthetic routing only; these tests do not certify the blocked native capability."""
+
+import json
+import sqlite3
+from uuid import uuid4
+
+import pytest
+from test_house_alert_intake import SECRET, observation
+from test_house_alert_queue import queued_alert as queued_alert
+from test_journal_retention_scope import reply_report
+from test_native_reply_execution import native_reply_case as native_reply_case
+from test_native_reply_execution import requests, tick
+from test_reply_execution import latest, ready
+from test_reply_readiness import preparation as preparation
+from test_shared_billing_execution import shared_reply as shared_reply
+from test_work_process import fake_units as fake_units
+from test_workspace_backup import commit
+
+from milo_home.codex_journal import PrivateJournal
+from milo_home.database import Database
+from milo_home.journal_retention import archive
+from milo_home.native_messages import NativeMessageStore
+from milo_home.native_reply_delivery import NativeReplyDelivery
+from milo_home.paired_backup import capture_generation, rehearse_generation
+from milo_home.reply_recovery import replay
+from milo_home.work_runtime import WorkRuntime
+from milo_home.workspace_git import git
+
+
+def start(queued_alert):
+    native = queued_alert[0]
+    native[3][0] = "auto-house"
+    ready(native[0])
+    return native
+
+
+@pytest.mark.parametrize("native_reply_case", [str(uuid4())], indirect=True)
+def test_synthetic_receipt_roundtrip_retains_events_and_native_associations(queued_alert):
+    native = start(queued_alert)
+    _, store, policy, now, _, receipt = queued_alert
+    case, journal, _, _, _ = native
+    directory = case[0][4]
+    assert tick(native)["outcome"] == "succeeded"
+    run_id = latest(store.database)["id"]
+    scope, events = NativeMessageStore(journal).inspect(run_id)
+    assert not scope.message_ids and str(scope.house_alerts.event_ids[0]) == receipt["event_id"]
+    assert events[-1].stop_confirmed is True
+    page = store.list_events(str(policy.owner_id), str(policy.conversation_id))
+    assert page["events"][0]["receipt"] == "合成值守回执，未执行任何处置。"
+    before = requests(native)
+    assert replay(store.database, directory, str(policy.owner_id), run_id)["outcome"] == "succeeded"
+    assert requests(native) == before
+    assert reply_report(native)["eligible"]
+    stream = journal.list_streams()[0]["stream"]["id"]
+    runtime = WorkRuntime(store.database, journal, lambda: now[0])
+    assert archive(runtime, stream, reply_directory=directory)["archived"]
+    with store.database.snapshot() as connection:
+        assert connection.execute("SELECT count(*) FROM messages").fetchone()[0] == 0
+        assert (
+            connection.execute("SELECT kind FROM shared_billing_admissions").fetchone()[0]
+            == "reply"
+        )
+    home, workspace = journal.path.parent, journal.binding().cwd
+    (home / "sessions").mkdir(mode=0o700)
+    (home / "sessions/rollout.jsonl").write_text(
+        json.dumps({"type": "session_meta", "payload": {"id": journal.binding().thread_id}}) + "\n"
+    )
+    with sqlite3.connect(home / "state_5.sqlite") as connection:
+        connection.execute("CREATE TABLE threads(id TEXT PRIMARY KEY)")
+        connection.execute("INSERT INTO threads VALUES (?)", (journal.binding().thread_id,))
+    git(workspace, "init", "--template=", "--initial-branch=main")
+    (workspace / "work.txt").write_text("Synthetic house backup fixture\n")
+    git(workspace, "add", "work.txt")
+    commit(workspace, "Synthetic house backup fixture")
+    root = directory.parent / ("house-paired-" + uuid4().hex)
+    root.mkdir(mode=0o700)
+    result = capture_generation(
+        store.database,
+        home,
+        workspace,
+        root / "archive",
+        writers_stopped=True,
+        reply_directory=directory,
+    )
+    report = rehearse_generation(root / "archive", root / "restored", result["manifest_sha256"])
+    assert report["file_restore_verified"] and not report["automatic_resume"]
+    copied = PrivateJournal(root / "restored/runtime", initialize=False, read_only=True)
+    assert NativeMessageStore(copied).inspect(run_id) == (scope, events)
+    with Database(root / "restored/business.sqlite3").snapshot() as connection:
+        assert connection.execute("SELECT count(*) FROM house_alert_receipts").fetchone()[0] == 1
+    assert requests(native) == before
+
+
+def test_synthetic_money_refusal_then_same_event_succeeds_without_new_alert(
+    queued_alert, monkeypatch
+):
+    native = start(queued_alert)
+    _, store, _, now, _, receipt = queued_alert
+    original = NativeReplyDelivery._authorize
+    calls = []
+
+    def expire_once(delivery, input_id):
+        calls.append(input_id)
+        if len(calls) == 1:
+            now[0] += 11
+        return original(delivery, input_id)
+
+    monkeypatch.setattr(NativeReplyDelivery, "_authorize", expire_once)
+    assert tick(native)["outcome"] == "cancelled"
+    assert not any(item["method"] == "turn/start" for item in requests(native))
+    now[0] += 31
+    store.receive(SECRET, uuid4(), observation(now[0]))
+    assert tick(native)["outcome"] == "succeeded"
+    assert sum(item["method"] == "turn/start" for item in requests(native)) == 1
+    with store.database.snapshot() as connection:
+        event = connection.execute("SELECT * FROM house_alert_events").fetchone()
+        assert event["id"] == receipt["event_id"] and event["delivery_state"] == "completed"
+        assert connection.execute("SELECT count(*) FROM house_alert_events").fetchone()[0] == 1

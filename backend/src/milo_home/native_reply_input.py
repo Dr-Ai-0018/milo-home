@@ -33,6 +33,13 @@ def input_introduction(continuation, historical):
 
 def native_reply_input(snapshot, owner_id):
     owner_id = str(UUID(owner_id))
+    if snapshot.get("house_alerts") is not None:
+        from .house_alert_input import native_input
+
+        text = native_input(snapshot, owner_id)
+        if len(text) > NATIVE_REPLY_INPUT_LIMIT:
+            raise ValueError("Alert observations exceed the native input boundary")
+        return text
     selected = snapshot["selected"]
     ids = [str(UUID(item["id"])) for item in selected]
     revisit = (

@@ -2,6 +2,7 @@
 
 import time
 
+from .house_alert_configuration import configuration as alert_configuration
 from .interaction_models import ReplySummary
 from .interaction_timing import RevisitSummary
 from .revisit_queue import observed
@@ -68,6 +69,7 @@ def conversation_views(connection, rows):
     conversations = [dict(row) for row in rows]
     if not conversations:
         return conversations
+    alert_target = alert_configuration(connection)
     placeholders = ",".join("?" for _ in conversations)
     grouped = {}
     for row in connection.execute(
@@ -79,6 +81,9 @@ def conversation_views(connection, rows):
     for conversation in conversations:
         summary = reply_summary(grouped.get(conversation["id"], {}))
         conversation["reply_summary"] = summary.model_dump()
+        conversation["house_alerts"] = bool(
+            alert_target and conversation["id"] == alert_target["conversation_id"]
+        )
     return conversations
 
 

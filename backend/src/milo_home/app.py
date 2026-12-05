@@ -16,6 +16,7 @@ from .conversation_routes import router as conversation_router
 from .conversations import ConversationService
 from .database import Database
 from .errors import ApiError
+from .house_alert_routes import router as house_alert_router
 from .http_security import HttpSecurity, error_response
 from .knocks import KnockService
 from .maintenance_routes import router as maintenance_router
@@ -95,6 +96,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(public_notes_router)
     app.include_router(public_works_router)
     app.include_router(autonomous_router)
+    app.include_router(house_alert_router)
 
     @app.get("/api/health")
     def health():

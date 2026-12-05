@@ -4,6 +4,9 @@ import time
 
 from .automatic_guard import guard_automatic
 from .errors import ApiError
+from .house_alert_models import HouseAlertResult
+from .house_alert_queue import publish as publish_alert
+from .house_alert_queue import run_events
 from .legacy_permits import guard_legacy_budget
 from .management_lease import current_boot
 from .reply_projection_evidence import read_projection, require_publication
@@ -43,6 +46,13 @@ def seal_confirmed_result(database, run_id, result, *, clock=time.time):
                 "SELECT message_id FROM run_messages WHERE run_id=?", (run_id,)
             )
         ]
+        events = run_events(connection, run_id)
+        if events:
+            if not isinstance(result, HouseAlertResult):
+                raise ValueError("Machine input requires a machine receipt")
+            ids = [event["id"] for event in events]
+        elif isinstance(result, HouseAlertResult):
+            raise ValueError("Ordinary messages cannot use a machine receipt")
         require_scope(result, ids, now, revisit_source_ids=source_ids(connection, run_id))
         connection.execute(
             "INSERT INTO reply_execution_results VALUES (?,?,?,?)",
@@ -73,6 +83,14 @@ def publish_receipt(database, owner, run_id, *, clock=time.time):
         completed = receipt["completed_at"]
         if not run["created_at"] <= completed < run["deadline_at"] or now < completed:
             raise ValueError("Reply publication evidence has an invalid clock")
+        if isinstance(result, HouseAlertResult):
+            if run["status"] == "succeeded":
+                publish_alert(connection, run, result, now, completed)
+                return True
+            if run["status"] != "running" or run["stop_reason"]:
+                return False
+            publish_alert(connection, run, result, now, completed)
+            return True
         if run["status"] == "succeeded":
             published = [
                 dict(row)

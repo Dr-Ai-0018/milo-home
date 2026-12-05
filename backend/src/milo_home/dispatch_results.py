@@ -1,6 +1,6 @@
 from .wakeup_events import MAX_RESERVATIONS
 
-SAFE_PRELAUNCH_ABORTS = {"lease_expired", "schedule_closed", "clock_rewind"}
+SAFE_PRELAUNCH_ABORTS = {"lease_expired", "schedule_closed", "clock_rewind", "billing_closed"}
 
 
 def retry_is_safe(dispatch) -> bool:

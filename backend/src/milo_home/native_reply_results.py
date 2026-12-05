@@ -31,7 +31,7 @@ def final_result(journal, stream_id, scope, turn_id, *, policy=None):
     version = requested_output_version(entries, scope)
     result = native_reply_result(
         finals[0],
-        [str(identity) for identity in scope.message_ids],
+        [str(identity) for identity in scope.delivery_ids],
         version=version,
         revisit_source_ids=scope.revisit.source_ids if scope.revisit else (),
     )

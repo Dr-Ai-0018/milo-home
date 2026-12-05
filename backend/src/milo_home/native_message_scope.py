@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
+from .house_alert_models import HouseAlertContext
+
 
 class NativeRevisitContext(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -47,6 +49,7 @@ class NativeMessageScope(BaseModel):
     revisit: NativeRevisitContext | None = None
     continuation_from: UUID | None = None
     historical_reply: HistoricalReplyContext | None = None
+    house_alerts: HouseAlertContext | None = None
 
     @model_serializer(mode="wrap")
     def compatible_encoding(self, handler):
@@ -57,10 +60,16 @@ class NativeMessageScope(BaseModel):
             value.pop("continuation_from", None)
         if self.historical_reply is None:
             value.pop("historical_reply", None)
+        if self.house_alerts is None:
+            value.pop("house_alerts", None)
         return value
 
     @model_validator(mode="after")
     def unique_inputs(self):
+        if self.house_alerts is not None:
+            if self.message_ids or self.revisit or self.continuation_from or self.historical_reply:
+                raise ValueError("Machine observations cannot share a visitor input scope")
+            return self
         if self.historical_reply is not None and (
             self.continuation_from is not None
             or self.revisit is not None
@@ -80,6 +89,10 @@ class NativeMessageScope(BaseModel):
         if set(self.message_ids) & set(sources):
             raise ValueError("Revisit sources cannot be delivered again as fresh input")
         return self
+
+    @property
+    def delivery_ids(self):
+        return self.house_alerts.event_ids if self.house_alerts else self.message_ids
 
     @property
     def input_id(self):

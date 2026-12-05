@@ -39,10 +39,14 @@ def guard_automatic(connection, run, now: int, *, require_launch: bool = False) 
     elif require_launch and dispatch["launched_at"] is None:
         reason = "launch_missing"
     if reason is None and dispatch["launched_at"] is None:
+        from .house_alert_queue import launch_allowed
+
+        if not launch_allowed(connection, run, now):
+            reason = "scope_changed"
         owner = connection.execute(
             "SELECT owner_id FROM threads WHERE id=?", (run["thread_id"],)
         ).fetchone()[0]
-        reason = blocking_reason(connection, owner, "reply", now)
+        reason = reason or blocking_reason(connection, owner, "reply", now)
         if reason:
             stop = "cancelled"
     if reason:

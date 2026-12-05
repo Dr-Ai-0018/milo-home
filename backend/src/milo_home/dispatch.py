@@ -48,7 +48,7 @@ class DispatchStore:
             plan = EventPlanner(
                 self.database, self.clock, scope=self.scope, include_revisits=self.include_revisits
             ).plan_in_transaction(connection, now)
-            if not plan["candidates"]:
+            if not plan["candidates"] and not self.scope:
                 return None
             if execution_busy(connection):
                 return None
@@ -70,21 +70,28 @@ class DispatchStore:
                     return None
                 if choice["key"].startswith("recovery:"):
                     return None
-                candidate = next(
-                    row for row in plan["candidates"] if candidate_key(row) == choice["key"]
-                )
-                self.scope.require_thread(connection, candidate["thread_id"])
+                if choice["key"].startswith("house:"):
+                    from .house_alert_queue import reserve as reserve_alert
+
+                    run_id = reserve_alert(connection, self.scope, choice, timeout, now)
+                    candidate = None
+                else:
+                    candidate = next(
+                        row for row in plan["candidates"] if candidate_key(row) == choice["key"]
+                    )
+                    self.scope.require_thread(connection, candidate["thread_id"])
             else:
                 candidate = plan["candidates"][0]
-            run_id = queue_run(
-                connection,
-                candidate["thread_id"],
-                timeout,
-                now,
-                candidate["message_ids"],
-                require_policy=self.scope is not None,
-                revisit=candidate.get("revisit"),
-            )
+            if candidate is not None:
+                run_id = queue_run(
+                    connection,
+                    candidate["thread_id"],
+                    timeout,
+                    now,
+                    candidate["message_ids"],
+                    require_policy=self.scope is not None,
+                    revisit=candidate.get("revisit"),
+                )
             if self.scope:
                 connection.execute(
                     "INSERT INTO reply_run_scopes VALUES (?,?)", (run_id, self.scope.owner_id)
@@ -95,7 +102,7 @@ class DispatchStore:
                 "INSERT INTO wake_dispatches (run_id, token_hash, lease_until) VALUES (?, ?, ?)",
                 (run_id, digest(token), lease_until),
             )
-            for event_id in candidate["event_ids"]:
+            for event_id in candidate["event_ids"] if candidate is not None else ():
                 connection.execute(
                     "INSERT INTO wake_event_delivery (event_id, attempts, run_id) VALUES (?, 1, ?) "
                     "ON CONFLICT(event_id) DO UPDATE SET attempts = attempts + 1 - "
@@ -114,7 +121,7 @@ class DispatchStore:
                 )
             return DispatchTicket(run_id, token, lease_until)
 
-    def authorize_launch(self, ticket: DispatchTicket) -> bool:
+    def authorize_launch(self, ticket: DispatchTicket, *, authorize=None) -> bool:
         now = int(self.clock())
         with self.database.connect(write=True) as connection:
             dispatch = connection.execute(
@@ -136,6 +143,23 @@ class DispatchStore:
                 )
                 connection.execute(
                     "UPDATE wake_dispatches SET abort_reason = 'budget_closed' WHERE run_id = ?",
+                    (ticket.run_id,),
+                )
+                return False
+            from .shared_billing_store import configuration as billing_configuration
+
+            if (
+                billing_configuration(connection) is not None
+                and authorize is None
+                or authorize is not None
+                and not authorize(connection, now)
+            ):
+                connection.execute(
+                    "UPDATE runs SET status='stopping',stop_reason='cancelled' WHERE id=?",
+                    (ticket.run_id,),
+                )
+                connection.execute(
+                    "UPDATE wake_dispatches SET abort_reason='billing_closed' WHERE run_id=?",
                     (ticket.run_id,),
                 )
                 return False
@@ -162,4 +186,7 @@ class DispatchStore:
             now = int(self.clock())
             summary = reconcile(connection, now)
             settle(connection, now)
+            from .house_alert_queue import reconcile as reconcile_alerts
+
+            reconcile_alerts(connection, now)
             return summary

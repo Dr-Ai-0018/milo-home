@@ -1,8 +1,4 @@
-"""One claimed host process, held under the common lease until bounded cleanup.
-
-The preparation context refuses turns. The explicit internal run path connects
-saved input delivery; neither path enables HTTP or a background service.
-"""
+"""One work process under the common lease, with a non-executing preparation path."""
 
 import os
 import time
@@ -19,8 +15,8 @@ from .execution_control import ExecutionControl
 from .execution_health import require_available
 from .execution_lock import execution_lock
 from .native_network_policy import network_command
-from .shared_billing import SharedBilling
 from .work_attachment_runtime import collect_attachments, prepare_directories
+from .work_billing import prepare_billing, settled_outcome
 from .work_coordinator import WorkResult, run_inputs
 from .work_deliverables import collect_deliverable
 from .work_delivery import WorkDelivery
@@ -97,14 +93,7 @@ class WorkLauncher:
         journal.bind(binding, self.config, self.installed)
         environment = self.installed.environment(journal.path.parent, self.config, credential)
         policy = OutputPolicy.for_runtime(self.config, credential, journal.path.parent)
-        money = SharedBilling(self.runtime.database, self.runtime.clock)
-        if execute:
-            model = (
-                self.runtime.native_policy.model
-                if self.runtime.native_policy is not None
-                else self.config.model
-            )
-            money.prepare(credential, model)
+        money = prepare_billing(self.runtime, self.config, credential, execute=execute)
         return (
             command,
             environment,
@@ -400,12 +389,7 @@ class _WorkProcess:
             )
             self.lease.verify()
             if self.closed:
-                with self.runtime.database.connect() as connection:
-                    status = connection.execute(
-                        "SELECT status FROM work_tasks WHERE id=?", (self.intent.task_id,)
-                    ).fetchone()[0]
-                    if self.outcome != "billing_wait" or status != "queued":
-                        self.outcome = status
+                self.outcome = settled_outcome(self.runtime, self.intent.task_id, self.outcome)
                 self.lease.verify()
         finally:
             # Only remove the exact ephemeral file this object created.

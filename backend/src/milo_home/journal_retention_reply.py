@@ -80,6 +80,11 @@ def read_business(connection, snapshot):
     projection = read_projection(connection, run_id)
     if any(projection.values()):
         facts["decision_projection"] = projection
+    from .house_alert_integrity import retention_facts
+
+    house = retention_facts(connection, run_id)
+    if house:
+        facts["house_alerts"] = house
     return facts
 
 
@@ -115,6 +120,15 @@ def _business(facts, linked):
         "reply_dispatch_unsettled",
     )
     ids = {row["id"] for row in facts["selected"]}
+    if facts.get("house_alerts"):
+        from .house_alert_integrity import require_retention
+
+        require(
+            not ids and not facts["selection"] and not facts["events"] and not facts["published"],
+            "machine_alert_mixed_with_messages",
+        )
+        require_retention(facts["house_alerts"], run)
+        return
     revisit = facts.get("decision_projection", {}).get("revisit_claim")
     require(
         (0 if revisit else 1) <= len(ids) <= 10
@@ -189,7 +203,7 @@ def _native(runtime, snapshot, facts, linked, starts, policy):
     result = parse_result(sealed["result"])
     require_scope(
         result,
-        [str(identity) for identity in scope.message_ids],
+        [str(identity) for identity in scope.delivery_ids],
         sealed["completed_at"],
         revisit_source_ids=scope.revisit.source_ids if scope.revisit else (),
     )
@@ -226,17 +240,22 @@ def _native(runtime, snapshot, facts, linked, starts, policy):
     payload = json.loads(request["params"]["input"][0]["text"].rsplit("\n", 1)[-1])
     _input(payload, facts, scope)
     try:
-        require_publication(
-            result,
-            facts["run"],
-            facts["published"],
-            facts.get(
-                "decision_projection",
-                {name: [] for name in ("decisions", "coverage", "revisits", "sources")},
-            ),
-            [str(identity) for identity in scope.message_ids],
-            sealed["completed_at"],
-        )
+        if scope.house_alerts:
+            from .house_alert_integrity import require_retention
+
+            require_retention(facts["house_alerts"], facts["run"], result)
+        else:
+            require_publication(
+                result,
+                facts["run"],
+                facts["published"],
+                facts.get(
+                    "decision_projection",
+                    {name: [] for name in ("decisions", "coverage", "revisits", "sources")},
+                ),
+                [str(identity) for identity in scope.message_ids],
+                sealed["completed_at"],
+            )
     except ValueError:
         require(False, "reply_message_projection_conflict")
     launches = [
@@ -249,6 +268,22 @@ def _native(runtime, snapshot, facts, linked, starts, policy):
 
 
 def _input(payload, facts, scope):
+    if scope.house_alerts:
+        from .house_alert_integrity import expected_observations
+
+        house = facts.get("house_alerts")
+        require(
+            house is not None
+            and payload.get("source") == "restricted_house_alert_observations"
+            and payload.get("owner_id") == str(scope.owner_id)
+            and payload.get("run_id") == str(scope.run_id)
+            and payload.get("conversation_id") == str(scope.conversation_id)
+            and payload.get("house_alerts") == scope.house_alerts.model_dump(mode="json")
+            and payload.get("observations") == expected_observations(house)
+            and payload.get("selected") == [],
+            "native_alert_input_conflict",
+        )
+        return
     expected = [
         {key: row[key] for key in ("id", "role", "body", "sequence", "created_at", "in_reply_to")}
         for row in facts["selected"]

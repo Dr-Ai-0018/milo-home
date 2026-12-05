@@ -26,7 +26,10 @@ def test_observation_json_roundtrip_preserves_monitor_target():
     assert Observation.model_validate_json(original.model_dump_json()) == original
     assert original.version == original.source_version == 1
     assert original.target_id == "root-fs"
-    assert Observation.model_validate(payload(metrics={"count": 10**1000})).metrics["count"] == 10**1000
+    assert (
+        Observation.model_validate(payload(metrics={"count": 10**1000})).metrics["count"]
+        == 10**1000
+    )
 
 
 @pytest.mark.parametrize(
@@ -38,6 +41,8 @@ def test_observation_json_roundtrip_preserves_monitor_target():
         {"source_id": "a" * 65},
         {"target_id": "a" * 129},
         {"condition": "a" * 65},
+        {"observed_at": 2**63},
+        {"expires_at": 2**63},
         {"observed_at": True},
         {"observed_at": "100"},
         {"expires_at": 99},

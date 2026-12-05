@@ -14,7 +14,12 @@ def arm_recovery(worker, run, failure_id, evidence):
     from .native_messages import NativeMessageStore
 
     original = NativeMessageStore(worker.native_runtime.journal).inspect(run["id"])
-    if original is None or original[0].continuation_from or original[0].revisit:
+    if (
+        original is None
+        or original[0].continuation_from
+        or original[0].revisit
+        or original[0].house_alerts
+    ):
         return
     now = int(worker.store.clock())
     automatic = worker.native_runtime.network_policy.automatic_replies and evidence.automatic_safe

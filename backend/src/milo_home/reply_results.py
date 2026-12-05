@@ -3,6 +3,7 @@
 import json
 from copy import deepcopy
 
+from .house_alert_models import HOUSE_OUTPUT_SCHEMA, HouseAlertResult
 from .reply_choice_result import ReplyChoice, ReplyChoiceResult
 from .reply_result import OUTPUT_SCHEMA, ReplyResult
 
@@ -33,6 +34,8 @@ def parse_result(payload, *, version=None):
         return ReplyChoiceResult.model_validate(data)
     if actual == 1:
         return ReplyResult.model_validate(data)
+    if actual == 3:
+        return HouseAlertResult.model_validate(data)
     raise ValueError("Unsupported reply result format")
 
 
@@ -46,12 +49,16 @@ def require_scope(result, message_ids, completed_at, *, revisit_source_ids=()):
 
 
 def published_bodies(result):
+    if isinstance(result, HouseAlertResult):
+        return [result.body] if result.body is not None else []
     if isinstance(result, ReplyChoiceResult):
         return [item.body for item in result.decisions if isinstance(item, ReplyChoice)]
     return [reply.body for reply in result.replies]
 
 
 def output_version(schema):
+    if schema == HOUSE_OUTPUT_SCHEMA:
+        return 3
     if schema in (CHOICE_OUTPUT_SCHEMA, LEGACY_CHOICE_OUTPUT_SCHEMA):
         return 2
     if schema == OUTPUT_SCHEMA:

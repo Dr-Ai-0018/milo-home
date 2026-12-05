@@ -84,6 +84,11 @@ def automatic_choice(connection, kind, owner, now, boot, *, session=None, reply_
             recovery = recovery_candidate(connection, owner, now)
             if recovery:
                 choices.append(recovery)
+            from .house_alert_queue import candidate as alert_candidate
+
+            alert = alert_candidate(connection, owner, now)
+            if alert:
+                choices.append(alert)
     activity = activity_candidate(
         connection, owner, now, boot, caller=kind == "activity", external_ready=bool(choices)
     )

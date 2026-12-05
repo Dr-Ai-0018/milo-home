@@ -2,6 +2,7 @@
 
 import fcntl
 import json
+import math
 import os
 import stat
 import tempfile
@@ -65,6 +66,17 @@ def json_object(content: bytes):
         raise ValueError("Invalid monitor document") from exc
     if not isinstance(value, dict):
         raise ValueError("Monitor source must contain an object")
+    pending = [(value, 0)]
+    while pending:
+        item, depth = pending.pop()
+        if depth > 32:
+            raise ValueError("Monitor document is nested too deeply")
+        if isinstance(item, dict):
+            pending.extend((child, depth + 1) for child in item.values())
+        elif isinstance(item, list):
+            pending.extend((child, depth + 1) for child in item)
+        elif isinstance(item, float) and not math.isfinite(item):
+            raise ValueError("Nonfinite monitor value")
     return value
 
 

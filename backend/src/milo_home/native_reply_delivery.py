@@ -4,6 +4,7 @@ from uuid import UUID
 
 from .codex_app_server import MainConversation
 from .codex_rpc import ProtocolError
+from .house_alert_models import HOUSE_OUTPUT_SCHEMA
 from .native_messages import NativeMessageEvent, NativeMessageScope, NativeMessageStore
 from .native_reply_input import NATIVE_REPLY_INPUT_LIMIT, native_input_digest, native_reply_input
 from .native_reply_results import final_result, result_digest
@@ -34,6 +35,10 @@ class NativeReplyDelivery:
         self.session_id = linked.session_id
         self.access = runtime.check_session_binding(owner, self.session_id, lease=lease)[1:]
         self.prompt = self._saved_input()
+        if self.snapshot.get("house_alerts"):
+            from .house_alert_capabilities import require_wakeup_available
+
+            require_wakeup_available()
         self.scope = NativeMessageScope(
             run_id=UUID(run_id),
             owner_id=UUID(owner),
@@ -47,6 +52,7 @@ class NativeReplyDelivery:
             revisit=self.snapshot.get("revisit"),
             continuation_from=self.snapshot.get("continuation_from"),
             historical_reply=self.snapshot.get("historical_reply"),
+            house_alerts=self.snapshot.get("house_alerts"),
         )
         self.links.require_capacity(additional=0 if self.scope.continuation_from else 1)
         rpc.record = self.record
@@ -124,7 +130,7 @@ class NativeReplyDelivery:
                     or params.get("threadId") != self.scope.native_thread_id
                     or params.get("clientUserMessageId") != self.scope.input_id
                     or params.get("input") != [{"type": "text", "text": self.prompt}]
-                    or params.get("outputSchema") != CHOICE_OUTPUT_SCHEMA
+                    or params.get("outputSchema") != self.output_schema
                 ):
                     raise ProtocolError("Native request differs from the saved reply batch")
                 # RPC records this intent before writing any bytes. A denied
@@ -159,7 +165,7 @@ class NativeReplyDelivery:
     def execute(self):
         self.conversation.resume()
         self.conversation.start(
-            self.prompt, input_id=self.scope.input_id, output_schema=CHOICE_OUTPUT_SCHEMA
+            self.prompt, input_id=self.scope.input_id, output_schema=self.output_schema
         )
         terminal = self.conversation.wait()
         result = None
@@ -172,6 +178,7 @@ class NativeReplyDelivery:
                     self.accepted,
                     policy=self.output_policy,
                 )
+
             return result
         finally:
             if self.accepted is not None:
@@ -185,6 +192,10 @@ class NativeReplyDelivery:
                     ),
                     lease=self.lease,
                 )
+
+    @property
+    def output_schema(self):
+        return HOUSE_OUTPUT_SCHEMA if self.scope.house_alerts else CHOICE_OUTPUT_SCHEMA
 
     def stopped(self, confirmed):
         if self.request_id is not None:

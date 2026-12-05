@@ -34,6 +34,7 @@ class ConversationView(InputModel):
     last_message_role: Literal["visitor", "milo"] | None
     last_reply_at: int | None
     reply_summary: ReplySummary | None = None
+    house_alerts: bool = False
 
 
 class ConversationMessageView(MessageView):

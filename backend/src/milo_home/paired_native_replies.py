@@ -1,5 +1,6 @@
 """Match original website reply runs to native ledgers without executing or rebinding."""
 
+import json
 import sqlite3
 import tempfile
 from contextlib import closing
@@ -27,7 +28,20 @@ def reply_business_state(connection):
             "JOIN reply_run_scopes s ON s.run_id=m.run_id ORDER BY m.run_id,m.message_id"
         )
     ]
-    return {"runs": runs, "inputs": inputs}
+    result = {"runs": runs, "inputs": inputs}
+    if connection.execute("PRAGMA user_version").fetchone()[0] >= 43:
+        result["alerts"] = [
+            dict(row)
+            for row in connection.execute(
+                "SELECT x.run_id,x.ordinal,e.id,e.revision,e.conversation_id,e.incident_id,"
+                "e.first_seen_at,"
+                "x.observation,r.machine_id FROM house_alert_run_events x "
+                "JOIN house_alert_events e ON e.id=x.event_id "
+                "JOIN house_alert_revisions r ON r.revision=e.revision "
+                "ORDER BY x.run_id,x.ordinal"
+            )
+        ]
+    return result
 
 
 def check_reply_association(business, journal, streams, routes, budget):
@@ -67,6 +81,8 @@ def check_reply_association(business, journal, streams, routes, budget):
         run_id = str(scope.run_id)
         row = rows.get(run_id)
         expected = {item["message_id"] for item in projected["inputs"] if item["run_id"] == run_id}
+        alerts = [item for item in projected.get("alerts", []) if item["run_id"] == run_id]
+        _require_alert_scope(scope, expected, alerts)
         if (
             run_id not in covered
             or run_id not in stream_by_run
@@ -111,11 +127,47 @@ def check_reply_association(business, journal, streams, routes, budget):
                     or native_input_digest(inputs[0]["text"]) != scope.input_digest
                 ):
                     raise ValueError("Native turn request conflicts with its saved input")
+                if scope.house_alerts:
+                    _require_alert_input(inputs[0]["text"], projected, run_id)
     return sum(
         row["status"] in {"queued", "running", "stopping"}
         for identity, row in rows.items()
         if identity in covered
     )
+
+
+def _require_alert_scope(scope, expected, alerts):
+    if scope.house_alerts:
+        context = scope.house_alerts
+        if (
+            expected
+            or set(map(str, context.event_ids)) != {item["id"] for item in alerts}
+            or any(
+                item["revision"] != context.revision
+                or item["machine_id"] != str(context.machine_id)
+                or item["conversation_id"] != str(scope.conversation_id)
+                for item in alerts
+            )
+        ):
+            raise ValueError("Native machine observations differ from their business scope")
+    elif alerts:
+        raise ValueError("Machine observations cannot become ordinary website inputs")
+
+
+def _require_alert_input(text, projected, run_id):
+    payload = json.loads(text.rsplit("\n", 1)[-1])
+    expected_alerts = [
+        {
+            "event_id": item["id"],
+            "incident_id": item["incident_id"],
+            "first_seen_at": item["first_seen_at"],
+            "observation": json.loads(item["observation"]),
+        }
+        for item in projected.get("alerts", [])
+        if item["run_id"] == run_id
+    ]
+    if payload.get("observations") != expected_alerts:
+        raise ValueError("Native machine observation payload differs")
 
 
 def _message_scopes(journal, budget):
