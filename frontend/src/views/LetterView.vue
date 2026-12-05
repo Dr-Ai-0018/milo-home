@@ -5,6 +5,7 @@ import ConversationStatus from '../components/ConversationStatus.vue'
 import LetterComposer from '../components/LetterComposer.vue'
 import KnockDoor from '../components/KnockDoor.vue'
 import MessageHistory from '../components/MessageHistory.vue'
+import HouseAlertHistory from '../components/HouseAlertHistory.vue'
 import PrivateGate from '../components/PrivateGate.vue'
 import { useLetterFollowing } from '../composables/useLetterFollowing'
 import { usePrivateScope } from '../composables/usePrivateScope'
@@ -44,6 +45,7 @@ const {
   report,
 } = useConversation(letterId)
 const scope = usePrivateScope(letterId)
+const isHouseAlerts = computed(() => letter.value?.house_alerts === true)
 const { status, connectionLine, checking, canRecheck, check } = useLetterFollowing(
   letterId,
   catchUp,
@@ -89,7 +91,9 @@ async function open() {
   const active = scope.capture()
   await load()
   // 主内容恢复即可交回焦点，辅助活动慢或失败不拖住重读收尾。
-  if (active()) void check()
+  if (active()) {
+    void check()
+  }
 }
 
 const draft = ref('')
@@ -192,7 +196,7 @@ watch(
           <p class="pending-line">
             {{ dayLabel(letter.created_at) }} 开始
             <template v-if="letter.message_count">· 共 {{ letter.message_count }} 封</template>
-            · {{ letterHeaderStatus(letter) }}
+            · {{ isHouseAlerts ? '值守观察与米洛回执' : letterHeaderStatus(letter) }}
           </p>
           <ConversationStatus
             variant="inline"
@@ -203,7 +207,13 @@ watch(
             @recheck="recheckStatus"
           />
         </div>
+        <HouseAlertHistory
+          v-if="isHouseAlerts"
+          :key="letter.id"
+          :conversation-id="letter.id"
+        />
         <MessageHistory
+          v-if="!isHouseAlerts || messages.length"
           :key="letter.id"
           :messages="messages"
           :display-name="user.display_name"
@@ -214,7 +224,7 @@ watch(
         />
         <LetterComposer
           v-model="draft"
-          :label="messages.length ? '接着写' : '写这封信的第一页'"
+          :label="isHouseAlerts ? '给米洛留句话' : messages.length ? '接着写' : '写这封信的第一页'"
           :sending="sending"
           :disabled="loading"
           :notice="notice"

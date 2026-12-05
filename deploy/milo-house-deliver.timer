@@ -1,0 +1,11 @@
+[Unit]
+Description=Deliver pending house observations with bounded retries
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15s
+AccuracySec=5s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

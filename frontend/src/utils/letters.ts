@@ -27,6 +27,7 @@ export function nearDay(seconds: number, now = Date.now() / 1000) {
 
 // 信封上的一行：最后一封是谁、哪天写的，加上一共几封；空信只说哪天开的。
 export function envelopeLine(letter: Conversation) {
+  if (letter.house_alerts) return '值守观察与米洛回执 · 进入查看提醒'
   if (!letter.message_count || !letter.last_message_at) {
     return `${nearDay(letter.created_at)}开的，还空着`
   }

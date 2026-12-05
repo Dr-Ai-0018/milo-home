@@ -1,0 +1,23 @@
+[Unit]
+Description=Deliver bounded observations as the restricted house sender
+
+[Service]
+Type=oneshot
+User=milo-house-sender
+UMask=0077
+Environment=PYTHONPATH=/opt/milo-home/current/backend/src
+ExecStart=/opt/milo-home/current/backend/.venv/bin/python -m milo_home.house_monitor deliver --file /var/lib/milo-house-sender/config/sender.json
+CPUQuota=10%
+MemoryMax=128M
+TimeoutStartSec=30s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6
+ReadWritePaths=/var/lib/milo-house-sender/spool /var/lib/milo-house-sender/state
+
+[Install]
+WantedBy=multi-user.target

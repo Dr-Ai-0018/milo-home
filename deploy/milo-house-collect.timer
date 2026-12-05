@@ -1,0 +1,11 @@
+[Unit]
+Description=Observe registered house sources once a minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+AccuracySec=5s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "state_directory": "/var/lib/milo-house-monitor",
+  "spool_directory": "/var/lib/milo-house-sender/spool",
+  "spool_uid": 12345,
+  "backup": {
+    "source_id": "backup-v2",
+    "target_id": "backup",
+    "config_file": "/etc/awz-backup-v2/config.json",
+    "state_file": "/var/lib/awz-backup-v2/state/state.json",
+    "health_unit": "awz-backup-v2-health.service"
+  },
+  "disk": {
+    "source_id": "disk-guard",
+    "target_id": "root-disk",
+    "report_file": "/var/lib/milo-disk-guard/last-check.json"
+  },
+  "cpu": {
+    "source_id": "host-cpu",
+    "target_id": "host",
+    "stat_file": "/proc/stat",
+    "boot_id_file": "/proc/sys/kernel/random/boot_id",
+    "state_file": "/var/lib/milo-house-monitor/cpu.json"
+  },
+  "units": [
+    {
+      "source_id": "systemd",
+      "target_id": "milo-home-api",
+      "unit": "milo-home-api.service",
+      "kind": "runtime",
+      "max_age_seconds": 180
+    }
+  ]
+}

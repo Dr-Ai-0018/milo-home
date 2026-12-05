@@ -226,6 +226,7 @@ uv run --project backend --frozen milo-home backup-rehearse \
 ```
 
 - **接口规范（OpenAPI / JSON Schema）**：见 [contracts/](contracts/)（含 `openapi.json`、`reply-choice-result.schema.json`、`work-decision-result.schema.json`）。
+- **受限值守与共同金额门**：见 [部署边界及命令](deploy/house-operations.md)。报警只收件和展示；无工具执行边界尚未通过，收费唤醒保持硬关闭。
 - **自主活动配套发布**：见[候选验收、现场顺序与恢复边界](deploy/autonomous-release.md)。
 
 ## 支持范围与已知边界

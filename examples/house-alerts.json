@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "owner_id": "00000000-0000-4000-8000-000000000001",
+  "conversation_id": "00000000-0000-4000-8000-000000000002",
+  "targets": [
+    { "source_id": "backup-v2", "target_id": "backup" },
+    { "source_id": "disk-guard", "target_id": "root-disk" },
+    { "source_id": "systemd", "target_id": "milo-home-api" },
+    { "source_id": "host-cpu", "target_id": "host" }
+  ],
+  "cooldown_seconds": 1800,
+  "enabled": false,
+  "wake_enabled": false
+}

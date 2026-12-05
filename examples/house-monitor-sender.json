@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "spool_directory": "/var/lib/milo-house-sender/spool",
+  "state_directory": "/var/lib/milo-house-sender/state",
+  "endpoint": "http://127.0.0.1:7484/api/house-alerts/intake",
+  "origin": "http://127.0.0.1:7484",
+  "credential_file": "/var/lib/milo-house-sender/config/machine.key"
+}
