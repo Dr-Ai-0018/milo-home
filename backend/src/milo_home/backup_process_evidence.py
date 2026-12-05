@@ -5,6 +5,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .backup_boot_evidence import boot_observation_supported
 from .codex_journal import PrivateJournal
 from .codex_rpc import ProtocolError
 from .journal_segments import STORAGE_LIMIT
@@ -132,8 +133,6 @@ def observe_family(identity, *, run=subprocess.run, cgroup_root=Path("/sys/fs/cg
     }
     try:
         report["boot_before"] = boot_id()
-        if report["boot_before"] != identity["boot_id"]:
-            return report | {"reason": "boot-changed"}
         before = _show(run, identity["unit"])
         report["systemd_before"] = before
         group = cgroup_root / identity["group"].lstrip("/")
@@ -153,7 +152,7 @@ def observe_family(identity, *, run=subprocess.run, cgroup_root=Path("/sys/fs/cg
         after = _show(run, identity["unit"])
         report["systemd_after"] = after
         report["boot_after"] = boot_id()
-        if report["boot_after"] != identity["boot_id"]:
+        if not boot_observation_supported(identity, report):
             return report | {"reason": "boot-changed"}
         if not _matches(before, identity) or not _matches(after, identity):
             return report | {"reason": "identity-unconfirmed"}
@@ -291,8 +290,7 @@ def _absence_supported(family, observation):
     if (
         identity is None
         or observation.get("reason") != "recorded-family-absent"
-        or observation.get("boot_before") != identity["boot_id"]
-        or observation.get("boot_after") != identity["boot_id"]
+        or not boot_observation_supported(identity, observation)
         or not isinstance(before, dict)
         or not isinstance(after, dict)
         or not isinstance(group, dict)
