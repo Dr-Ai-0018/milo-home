@@ -59,6 +59,10 @@ class NativeReplyProcess(NativeProcess):
         if self.pulse is not None or not self.unit.ready():
             return False
         if not self.worker._authorize_run(self.run_id, self.ticket):
+            # Known gate closures already request a stop in the transaction.
+            # Use that controlled exit only after rechecking the saved run;
+            # unexplained authorization failures remain protocol faults.
+            self.checkpoint()
             return False
         self.pulse = self.store.started(self.run_id)
         if not self.pulse:

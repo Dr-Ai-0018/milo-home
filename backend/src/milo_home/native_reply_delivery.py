@@ -48,7 +48,7 @@ class NativeReplyDelivery:
             continuation_from=self.snapshot.get("continuation_from"),
             historical_reply=self.snapshot.get("historical_reply"),
         )
-        self.links.claim(self.scope, lease=lease)
+        self.links.require_capacity(additional=0 if self.scope.continuation_from else 1)
         rpc.record = self.record
         self.conversation = MainConversation(
             rpc,
@@ -103,7 +103,7 @@ class NativeReplyDelivery:
         self.check()
         if self.authorized or input_id != self.scope.input_id or self._saved_input() != self.prompt:
             return False
-        self.links.require_capacity()
+        self.links.require_capacity(additional=0 if self.scope.continuation_from else 1)
         self.runtime.journal.require_turn_capacity(self.stream_id)
         self.authorized = self.authorize()
         return self.authorized
@@ -127,6 +127,10 @@ class NativeReplyDelivery:
                     or params.get("outputSchema") != CHOICE_OUTPUT_SCHEMA
                 ):
                     raise ProtocolError("Native request differs from the saved reply batch")
+                # RPC records this intent before writing any bytes. A denied
+                # launch never claims the input; a committed claim stays durable
+                # even if a later record fails before the transport write.
+                self.links.claim(self.scope, lease=self.lease)
                 self.links.record(
                     self.scope, self._event("sent", request_id=request["id"]), lease=self.lease
                 )
