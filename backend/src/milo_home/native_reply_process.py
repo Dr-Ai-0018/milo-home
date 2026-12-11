@@ -9,6 +9,7 @@ from .execution_pulse import PULSE_INTERVAL
 from .native_process import NativeProcess
 from .native_reply_delivery import NativeReplyDelivery
 from .native_reply_route import save_native_route
+from .shared_billing_permits import BILLING_BLOCKS
 from .worker import validate_unit
 
 
@@ -57,6 +58,14 @@ class NativeReplyProcess(NativeProcess):
     def _authorize(self):
         self.checkpoint()
         if self.pulse is not None or not self.unit.ready():
+            return False
+        try:
+            self.worker.money.refresh_admission("reply", self.run_id)
+        except ApiError as error:
+            if error.code not in BILLING_BLOCKS:
+                raise
+            self.worker.dispatch.authorize_launch(self.ticket, authorize=lambda *_: False)
+            self.checkpoint()
             return False
         if not self.worker._authorize_run(self.run_id, self.ticket):
             # Known gate closures already request a stop in the transaction.

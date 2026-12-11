@@ -9,10 +9,10 @@ from test_shared_billing_execution import shared_reply as shared_reply
 from test_work_process import fake_units as fake_units
 
 from milo_home.codex_journal import PrivateJournal
+from milo_home.dispatch import DispatchStore
 from milo_home.errors import ApiError
 from milo_home.execution_control import execution_busy
 from milo_home.native_messages import NativeMessageStore
-from milo_home.native_reply_delivery import NativeReplyDelivery
 
 
 def test_expired_money_callback_returns_original_message_before_native_claim(
@@ -21,17 +21,17 @@ def test_expired_money_callback_returns_original_message_before_native_claim(
     native, *_ = shared_reply
     case, journal, *_ = native
     database = case[0][0]
-    authorize = NativeReplyDelivery._authorize
+    authorize = DispatchStore.authorize_launch
     calls = []
 
-    def expire_once(delivery, input_id):
-        calls.append(delivery.run_id)
+    def expire_once(dispatch, ticket, **kwargs):
+        calls.append(ticket.run_id)
         if len(calls) == 1:
             # Money expires at ten seconds; the dispatch lease is still valid.
             case[1][0] += 11
-        return authorize(delivery, input_id)
+        return authorize(dispatch, ticket, **kwargs)
 
-    monkeypatch.setattr(NativeReplyDelivery, "_authorize", expire_once)
+    monkeypatch.setattr(DispatchStore, "authorize_launch", expire_once)
     send(client, case)
     ready(case)
     assert tick(native)["outcome"] == "cancelled"

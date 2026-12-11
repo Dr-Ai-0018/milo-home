@@ -143,6 +143,59 @@ def test_unlaunched_closed_reservation_releases_without_inventing_gateway_cost(b
     assert SharedBillingStore(database).summary(now[0])["pending_admissions"] == 0
 
 
+def test_startup_spending_is_not_settlement_for_the_later_authorized_turn(billed):
+    database, now, money, policy, state, _ = billed
+    money.prepare("synthetic-one", "gpt-6.2-sol")
+    original_observation = money.observation_id
+    identity = run(database, now[0])
+    with database.connect(write=True) as connection:
+        reserve(connection, money, "reply", identity, now[0])
+    now[0] += 11
+    source = policy.sources[0].key
+    state[source].update(consumed(now[0], 12))
+    money.refresh_admission("reply", identity)
+    with database.connect(write=True) as connection:
+        assert authorize(connection, "reply", identity, now[0])
+        assert (
+            connection.execute("SELECT observation_id FROM shared_billing_admissions").fetchone()[0]
+            == original_observation
+        )
+        connection.execute("UPDATE runs SET status='succeeded',ended_at=?", (now[0],))
+    now[0] += 30
+    with pytest.raises(ApiError, match="shared_billing_pending"):
+        money.prepare("synthetic-one", "gpt-6.2-sol")
+    state[source].update(consumed(now[0], 25, count=2))
+    money.prepare("synthetic-one", "gpt-6.2-sol")
+    assert SharedBillingStore(database).summary(now[0])["pending_admissions"] == 0
+
+
+@pytest.mark.parametrize("damage", ["at_limit", "disabled", "identity", "revision"])
+def test_presend_refresh_refuses_changed_authority(billed, damage):
+    database, now, money, policy, state, _ = billed
+    money.prepare("synthetic-one", "gpt-6.2-sol")
+    identity = run(database, now[0])
+    with database.connect(write=True) as connection:
+        reserve(connection, money, "reply", identity, now[0])
+    now[0] += 11
+    if damage == "revision":
+        money.row = money.row | {"revision": money.row["revision"] + 1}
+    else:
+        state[policy.sources[1].key].update(
+            {
+                "at_limit": consumed(now[0], policy.monthly_limit_quota),
+                "disabled": {"enabled": False},
+                "identity": {"token_id": 999},
+            }[damage]
+        )
+    with pytest.raises(ApiError):
+        money.refresh_admission("reply", identity)
+    with database.snapshot() as connection:
+        assert (
+            connection.execute("SELECT authorized_at FROM shared_billing_admissions").fetchone()[0]
+            is None
+        )
+
+
 def test_expired_money_authorization_does_not_leave_a_legacy_launch(billed):
     database, now, money, _, _, _ = billed
     money.prepare("synthetic-one", "gpt-6.2-sol")

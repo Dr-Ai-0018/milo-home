@@ -83,6 +83,8 @@ def native_reply_case(preparation, monkeypatch, fake_units, request):
             str(peer),
             scenario[0],
             str(output),
+            "app-server",
+            "--stdio",
         ],
     )
     monkeypatch.setattr("milo_home.native_reply_process.DirectUnit", fake_units[0])

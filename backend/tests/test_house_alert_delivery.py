@@ -18,8 +18,10 @@ from test_workspace_backup import commit
 
 from milo_home.codex_journal import PrivateJournal
 from milo_home.database import Database
+from milo_home.dispatch import DispatchStore
 from milo_home.journal_retention import archive
 from milo_home.native_messages import NativeMessageStore
+from milo_home.native_network_policy import configure
 from milo_home.native_reply_delivery import NativeReplyDelivery
 from milo_home.paired_backup import capture_generation, rehearse_generation
 from milo_home.reply_recovery import replay
@@ -126,18 +128,22 @@ def test_synthetic_money_refusal_then_same_event_succeeds_without_new_alert(
 ):
     native = start(queued_alert)
     _, store, _, now, _, receipt = queued_alert
-    original = NativeReplyDelivery._authorize
+    runtime = WorkRuntime(store.database, native[1], lambda: now[0])
+    configure(runtime, str(queued_alert[2].owner_id), 0, 2, 1, True)
+    original = DispatchStore.authorize_launch
     calls = []
 
-    def expire_once(delivery, input_id):
-        calls.append(input_id)
+    def expire_once(dispatch, ticket, **kwargs):
+        calls.append(ticket.run_id)
         if len(calls) == 1:
             now[0] += 11
-        return original(delivery, input_id)
+        return original(dispatch, ticket, **kwargs)
 
-    monkeypatch.setattr(NativeReplyDelivery, "_authorize", expire_once)
+    monkeypatch.setattr(DispatchStore, "authorize_launch", expire_once)
     assert tick(native)["outcome"] == "cancelled"
     assert not any(item["method"] == "turn/start" for item in requests(native))
+    with store.database.snapshot() as connection:
+        assert connection.execute("SELECT count(*) FROM execution_failures").fetchone()[0] == 0
     now[0] += 31
     store.receive(SECRET, uuid4(), observation(now[0]))
     assert tick(native)["outcome"] == "succeeded"
@@ -146,6 +152,31 @@ def test_synthetic_money_refusal_then_same_event_succeeds_without_new_alert(
         event = connection.execute("SELECT * FROM house_alert_events").fetchone()
         assert event["id"] == receipt["event_id"] and event["delivery_state"] == "completed"
         assert connection.execute("SELECT count(*) FROM house_alert_events").fetchone()[0] == 1
+
+
+def test_slow_native_start_refreshes_money_before_one_real_send(queued_alert, monkeypatch):
+    native = start(queued_alert)
+    _, store, policy, now, _, _ = queued_alert
+    configure(
+        WorkRuntime(store.database, native[1], lambda: now[0]), str(policy.owner_id), 0, 2, 1, True
+    )
+    original = NativeReplyDelivery._authorize
+
+    def slow_start(delivery, input_id):
+        now[0] += 11
+        return original(delivery, input_id)
+
+    monkeypatch.setattr(NativeReplyDelivery, "_authorize", slow_start)
+    assert tick(native)["outcome"] == "succeeded"
+    assert sum(row["method"] == "turn/start" for row in requests(native)) == 1
+    with store.database.snapshot() as connection:
+        permit = connection.execute("SELECT * FROM shared_billing_admissions").fetchone()
+        original_time = connection.execute(
+            "SELECT observed_at FROM shared_billing_observations WHERE id=?",
+            (permit["observation_id"],),
+        ).fetchone()[0]
+        assert permit["authorized_at"] - original_time == 11
+        assert connection.execute("SELECT count(*) FROM execution_failures").fetchone()[0] == 0
 
 
 def test_alert_uses_ordinary_native_policy_and_keeps_next_reply_unchanged(

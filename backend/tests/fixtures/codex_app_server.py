@@ -6,7 +6,7 @@ import sys
 import time
 from pathlib import Path
 
-scenario, output = sys.argv[1:]
+scenario, output = sys.argv[1:3]
 turns = 0
 thread_id = "main-thread"
 workspace = None

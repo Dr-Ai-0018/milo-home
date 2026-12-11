@@ -53,6 +53,45 @@ class SharedBilling:
             raise unavailable()
         self.prepare(self.credential, self.model)
 
+    def refresh_admission(self, kind, execution_id):
+        """Read fresh authority for one original reservation without changing its identity."""
+        with self.database.snapshot() as connection:
+            row = configuration(connection)
+            if row is None and self.row is None:
+                return
+            if self.row is None or dict(row or {}) != self.row:
+                raise unavailable()
+            permit = connection.execute(
+                "SELECT source_key,authorized_at,reconciled_by FROM shared_billing_admissions "
+                "WHERE kind=? AND execution_id=?",
+                (kind, execution_id),
+            ).fetchone()
+            if (
+                permit is None
+                or permit["source_key"] != self.source_key
+                or permit["authorized_at"] is not None
+                or permit["reconciled_by"] is not None
+            ):
+                raise unavailable()
+        try:
+            policy = registration(self.row)
+            snapshots = [self.reader(source) for source in policy.sources]
+            observation_id = SharedBillingStore(self.database).observe(
+                self.row, snapshots, int(self.clock()), self.model
+            )
+        except (ApiError, OSError, ValueError):
+            raise unavailable() from None
+        with self.database.snapshot() as connection:
+            check_available(
+                connection,
+                self.row,
+                observation_id,
+                int(self.clock()),
+                own_shared=(kind, execution_id),
+                activity_attempt_id=execution_id if kind == "activity" else None,
+            )
+        self.observation_id = observation_id
+
     def check(self):
         with self.database.snapshot() as connection:
             current = configuration(connection)

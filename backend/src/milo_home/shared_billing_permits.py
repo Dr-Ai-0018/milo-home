@@ -42,7 +42,9 @@ def pending_elsewhere(connection, *, own_shared=None, activity_attempt_id=None):
     return pending_legacy_count(connection, activity_attempt_id=activity_attempt_id) > 0
 
 
-def check_available(connection, row, observation_id, now, *, activity_attempt_id=None):
+def check_available(
+    connection, row, observation_id, now, *, activity_attempt_id=None, own_shared=None
+):
     policy = registration(row)
     current = configuration(connection)
     observed = connection.execute(
@@ -56,7 +58,9 @@ def check_available(connection, row, observation_id, now, *, activity_attempt_id
         or not 0 <= now - observed["observed_at"] <= policy.max_age_seconds
     ):
         raise unavailable()
-    if pending_elsewhere(connection, activity_attempt_id=activity_attempt_id):
+    if pending_elsewhere(
+        connection, activity_attempt_id=activity_attempt_id, own_shared=own_shared
+    ):
         raise unavailable("shared_billing_pending")
     actual = current_month_quota(connection, policy, now)
     if actual is None:
@@ -107,6 +111,9 @@ def authorize(connection, kind, execution_id, now):
         "WHERE a.kind=? AND a.execution_id=?",
         (kind, execution_id),
     ).fetchone()
+    latest = connection.execute(
+        "SELECT revision,observed_at FROM shared_billing_observations ORDER BY id DESC LIMIT 1"
+    ).fetchone()
     if (
         not policy.enabled
         or permit is None
@@ -114,7 +121,9 @@ def authorize(connection, kind, execution_id, now):
         or permit["reconciled_by"] is not None
         or permit["revision"] != row["revision"]
         or permit["month"] != month_at(now)
-        or not 0 <= now - permit["observed_at"] <= policy.max_age_seconds
+        or latest is None
+        or latest["revision"] != row["revision"]
+        or not 0 <= now - latest["observed_at"] <= policy.max_age_seconds
     ):
         return False
     actual = current_month_quota(connection, policy, now)
@@ -170,10 +179,15 @@ def reconcile(connection, indexed, observation_id, policy, now):
             continue
         ready = row["authorized_at"] is None
         if not ready:
-            original = connection.execute(
-                "SELECT body FROM shared_billing_observations WHERE id=?", (row["observation_id"],)
+            baseline = connection.execute(
+                "SELECT body FROM shared_billing_observations WHERE revision=("
+                "SELECT revision FROM shared_billing_observations WHERE id=?) "
+                "AND observed_at<=? ORDER BY id DESC LIMIT 1",
+                (row["observation_id"], row["authorized_at"]),
             ).fetchone()
-            before = SharedBillingObservation.model_validate_json(original[0])
+            if baseline is None:
+                continue
+            before = SharedBillingObservation.model_validate_json(baseline[0])
             previous = next(
                 item
                 for item in before.snapshots
