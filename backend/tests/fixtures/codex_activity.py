@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
-scenario, output = sys.argv[1:]
+scenario, output = sys.argv[1:3]
 thread_id = None
 turn_id = None
 workspace = None

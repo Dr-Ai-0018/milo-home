@@ -220,7 +220,7 @@ def test_configured_task_uses_native_turn_and_publishes_without_replacing_main(
         )
     runtime = WorkRuntime(runtime.database, journal, runtime.clock)
     launcher = WorkLauncher(runtime, original_launcher.config, original_launcher.installed)
-    scenario[0] = "auto-normal"
+    scenario[0] = "auto-work-accepted"
     task = create(case[0])
     _, result = launcher.run_task(case[0][1], task["id"], 30, credential="synthetic-secret")
     assert result.outcome == "completed" and result.turns == 1

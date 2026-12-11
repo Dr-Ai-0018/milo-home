@@ -277,6 +277,7 @@ class _WorkProcess:
             network_policy=self.runtime.network_policy.summary()
             if self.runtime.network_policy
             else None,
+            **({"model_catalog": config.model_catalog.summary()} if config.model_catalog else {}),
             **(
                 {"native_policy": self.runtime.native_policy.summary()}
                 if self.runtime.native_policy is not None
@@ -286,6 +287,8 @@ class _WorkProcess:
         # Recheck after preparation and durable evidence, immediately before spawn.
         if private_read(self.runtime.journal.path.parent / "config.toml") != config.content:
             raise ProtocolError("Runtime configuration changed before launch")
+        if config.model_catalog is not None:
+            config.model_catalog.verify()
         self.checkpoint()
         process = self.unit.launch(command, environment_file=self.environment_file)
         self.unit.wait_ready()

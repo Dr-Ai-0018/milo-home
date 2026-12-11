@@ -1,11 +1,26 @@
 """Native execution profiles; the application never makes approval decisions."""
 
+import json
 from enum import Enum
 
 
 class NativeExecutionPolicy(Enum):
     LEGACY_DIRECT = "legacy_direct"
     AUTO_REVIEW = "auto_review"
+
+    def startup_arguments(self):
+        if self is not NativeExecutionPolicy.AUTO_REVIEW:
+            return []
+        settings = {
+            "sandbox_mode": "workspace-write",
+            "approval_policy": "on-request",
+            "approvals_reviewer": "auto_review",
+        }
+        return [
+            part
+            for name, value in settings.items()
+            for part in ("-c", name + "=" + json.dumps(value))
+        ]
 
     def resume_parameters(self):
         if self is NativeExecutionPolicy.AUTO_REVIEW:

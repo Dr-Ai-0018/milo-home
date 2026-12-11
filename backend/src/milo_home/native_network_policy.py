@@ -124,11 +124,16 @@ def configure(runtime, owner, expected, request_retries, stream_retries, automat
 
 def network_command(runtime, config, command):
     policy = runtime.network_policy
+    startup = runtime.execution_policy.startup_arguments()
+    if config.model_catalog is not None:
+        if not startup:
+            raise ProtocolError("An explicit reviewer catalogue requires native auto-review")
+        startup += config.model_catalog.arguments()
     if policy is None:
-        return command
+        return [*command, *startup]
     if command[-2:] != ["app-server", "--stdio"]:
         raise ProtocolError("Network overrides require the registered native command")
-    return [*command[:-2], *policy.arguments(config.provider), *command[-2:]]
+    return [*command[:-2], *policy.arguments(config.provider), *startup, *command[-2:]]
 
 
 def dependency_key(runtime, config):
@@ -138,4 +143,6 @@ def dependency_key(runtime, config):
     # The normalized profile contains only routing, environment-variable identity,
     # model and policy settings, never the credential itself.
     value = (linked.binding_id, config.digest, runtime.conversation_binding().model)
+    if config.model_catalog is not None:
+        value += (config.model_catalog.sha256,)
     return hashlib.sha256(json.dumps(value).encode()).hexdigest()

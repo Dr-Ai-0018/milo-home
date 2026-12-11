@@ -31,6 +31,8 @@ def configured_activity_runtime(database, args):
 
 
 def require_equivalent_profile(original, selected, actual_model):
+    if original.model_catalog != selected.model_catalog:
+        raise ValueError("Billing profile cannot change the registered model catalogue")
     before = tomllib.loads(original.content.decode())
     after = tomllib.loads(selected.content.decode())
     original_provider = before.pop("model_providers")[before.pop("model_provider")]

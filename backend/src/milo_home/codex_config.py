@@ -82,11 +82,69 @@ def private_create(path: Path, data: bytes):
 
 
 @dataclass(frozen=True)
+class ModelCatalog:
+    """An explicit protected catalogue, independent of frozen routing bytes."""
+
+    path: Path
+    sha256: str
+
+    @classmethod
+    def load(cls, value, model):
+        if not isinstance(value, str):
+            raise ValueError("Model catalogue requires an explicit path")
+        path = Path(value)
+        data = private_read(path, limit=2 * 1024 * 1024, private_parent=False)
+        document = json.loads(data)
+        if not isinstance(document, dict) or set(document) != {"models"}:
+            raise ValueError("Invalid model catalogue")
+        models = document["models"]
+        if not isinstance(models, list) or not 1 <= len(models) <= 64:
+            raise ValueError("Invalid model catalogue size")
+        indexed = {}
+        for entry in models:
+            if not isinstance(entry, dict):
+                raise ValueError("Invalid model catalogue entry")
+            slug = entry.get("slug")
+            if (
+                not isinstance(slug, str)
+                or not re.fullmatch(r"[^\s\x00-\x1f\x7f]{1,200}", slug)
+                or slug in indexed
+            ):
+                raise ValueError("Invalid or duplicate catalogue identity")
+            indexed[slug] = entry
+        selected = indexed.get(model, {})
+        reviewer = indexed.get("codex-auto-review", {})
+        if (
+            selected.get("auto_review_model_override") != "codex-auto-review"
+            or reviewer.get("supported_in_api") is not True
+        ):
+            raise ValueError("Explicit API auto-review model is required")
+        return cls(path, hashlib.sha256(data).hexdigest())
+
+    def verify(self):
+        data = private_read(self.path, limit=2 * 1024 * 1024, private_parent=False)
+        if hashlib.sha256(data).hexdigest() != self.sha256:
+            raise ValueError("Model catalogue changed before native launch")
+
+    def arguments(self):
+        self.verify()
+        return ["-c", "model_catalog_json=" + json.dumps(str(self.path))]
+
+    def summary(self):
+        return {
+            "path": str(self.path),
+            "sha256": self.sha256,
+            "auto_review_model": "codex-auto-review",
+        }
+
+
+@dataclass(frozen=True)
 class NewawzConfig:
     provider: str
     model: str
     env_key: str
     content: bytes = field(repr=False)
+    model_catalog: ModelCatalog | None = None
 
     @property
     def digest(self):
@@ -166,7 +224,12 @@ class NewawzConfig:
             lines.extend(
                 json.dumps(key) + " = " + json.dumps(headers[key]) for key in sorted(headers)
             )
-        return cls(provider, model, source["env_key"], ("\n".join(lines) + "\n").encode())
+        catalog = (
+            ModelCatalog.load(original["model_catalog_json"], model)
+            if "model_catalog_json" in original
+            else None
+        )
+        return cls(provider, model, source["env_key"], ("\n".join(lines) + "\n").encode(), catalog)
 
     def with_model(self, model: str):
         if (
@@ -177,9 +240,14 @@ class NewawzConfig:
             raise ValueError("A bounded model identifier without whitespace is required")
         original = tomllib.loads(self.content.decode())
         original["model"] = model
-        return self._validated(
+        if self.model_catalog is not None:
+            original["model_catalog_json"] = str(self.model_catalog.path)
+        result = self._validated(
             original, self.provider, model, original["model_providers"][self.provider]
         )
+        if result.model_catalog != self.model_catalog:
+            raise ValueError("Model catalogue changed during model selection")
+        return result
 
     def materialize(self, home: Path):
         private_directory(home)

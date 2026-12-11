@@ -96,10 +96,17 @@ class NativeProcess:
             network_policy=self.runtime.network_policy.summary()
             if self.runtime.network_policy
             else None,
+            **(
+                {"model_catalog": self.config.model_catalog.summary()}
+                if self.config.model_catalog
+                else {}
+            ),
             **self.launch_metadata(),
         )
         if private_read(journal.path.parent / "config.toml") != self.config.content:
             raise ProtocolError("Native runtime configuration changed before launch")
+        if self.config.model_catalog is not None:
+            self.config.model_catalog.verify()
         process = self.unit.launch(command, environment_file=self.environment_file)
         self.unit.wait_ready()
         self.checkpoint()

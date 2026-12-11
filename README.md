@@ -148,6 +148,12 @@ uv run --project backend --frozen milo-home --config /path/to/site.toml activity
 
 `profile` 和凭据文件也可由部署配置显式指定。不会初始化新主对话、更换模型或 cwd；沿原绑定使用 auto_review。一次机会最多发送一个原生 turn，内部工具步骤不增加受管理轮次；与回信、交办共同使用原预算、作息及互斥。管理员中断或活动账号的停止请求会尝试中断原 turn，并核对执行组实际停止。暂停后续安排不会中断当前尝试，也不会改变回信或交办接收。
 
+原生 auto_review 入口在进程启动时就显式选择 workspace-write、on-request 和 auto_review，随后仍逐项核对原 thread/resume 的实际结果。
+需要固定自动审批模型时，可在原生执行 profile 和活动计费 profile 中同时设置 `model_catalog_json`，指向同一份私有、受保护的 Codex 模型目录。
+目录须包含可用于 API 的 `codex-auto-review`，并在主模型条目中将 `auto_review_model_override` 明确设为该标识；目录最多 64 个模型、2 MiB。
+启动前复核目录摘要，路径或内容不明就拒绝本轮；新进程记录目录路径、摘要和审批模型，费用仍计入原共同金额门。
+目录通过进程参数加载，原生历史绑定与冻结配置字节保持。`review_model` 属于代码审查，不用于选择自动审批模型。
+
 输出封存在私密数据库中，版本 2 的 [结果约定](contracts/autonomous-turn-result.schema.json) 与 [休息样例](examples/autonomous-turn-result.json) 包含简明回执、自选决定、目标完成、可空的下次时间、明确文件及有限内容动作；[原版本 1](contracts/autonomous-turn-result-v1.schema.json) 的原请求、编码及验证摘要仍可恢复。每次发送冻结版本，不拿新 schema 重验旧 turn。有效结果只应用一次，保存自选意图和明确的未来机会；休息且不设时间便安静结束。原活动后来被修改或政策改变时，迟到结果保留，旧安排不复活。
 
 发送给原生上游的 schema 使用独立严格投影：嵌套字段全部显式返回，允许为空的值用 `null`，不携带默认值注释。保存结果的 v1/v2 约定和默认值保持；核对恢复只识别已知的原请求格式，不重写旧请求或再次发送。
