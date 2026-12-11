@@ -12,7 +12,9 @@ from pathlib import Path
 from .database_identity import private_run_directory
 from .workspace_archive_files import credential_path, read_file, relative_file, write_file
 
-DATABASE = re.compile(r"(?:state|thread_history|goals|memories|queue|logs)_\d+\.sqlite\Z")
+DATABASE = re.compile(
+    r"(?:state|thread_history|turn_metadata|goals|memories|queue|logs)_\d+\.sqlite\Z"
+)
 OMITTED = {"config.toml", "newawz.config.toml", "auth.json", "credential.env"}
 METADATA = {"installation_id", ".sandbox_migration", "history.jsonl", "session_index.jsonl"}
 RECORD_ROOTS = {"sessions", "archived_sessions"}

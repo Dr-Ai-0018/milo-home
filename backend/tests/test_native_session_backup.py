@@ -46,21 +46,22 @@ def capture(case, **options):
     return capture_native(home, root / "archive", thread, writers_stopped=True, **options)
 
 
-def test_wal_mode_without_sidecars_leaves_source_untouched(native_case):
+@pytest.mark.parametrize("database_name", ["logs_2.sqlite", "turn_metadata_1.sqlite"])
+def test_wal_mode_without_sidecars_leaves_source_untouched(native_case, database_name):
     root, home, _, _ = native_case
-    source = home / "logs_2.sqlite"
+    source = home / database_name
     with closing(sqlite3.connect(source)) as connection:
         assert connection.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
         connection.execute("CREATE TABLE events (value TEXT)")
         connection.execute("INSERT INTO events VALUES ('checkpointed')")
         connection.commit()
 
-    assert sorted(home.glob("logs_2.sqlite*")) == [source]
+    assert sorted(home.glob(database_name + "*")) == [source]
     before = source.read_bytes()
     capture(native_case)
-    assert sorted(home.glob("logs_2.sqlite*")) == [source]
+    assert sorted(home.glob(database_name + "*")) == [source]
     assert source.read_bytes() == before
-    with closing(sqlite3.connect(root / "archive/state/logs_2.sqlite")) as restored:
+    with closing(sqlite3.connect(root / "archive/state" / database_name)) as restored:
         assert restored.execute("SELECT value FROM events").fetchone() == ("checkpointed",)
         assert restored.execute("PRAGMA journal_mode").fetchone() == ("delete",)
 
@@ -187,7 +188,14 @@ def test_unsafe_session_index_lock_refused_before_archive(request, case_name, un
 
 
 @pytest.mark.parametrize(
-    "path", ["sessions", "state_5.sqlite", "state_5.sqlite-wal", "installation_id"]
+    "path",
+    [
+        "sessions",
+        "state_5.sqlite",
+        "state_5.sqlite-wal",
+        "turn_metadata_1.sqlite",
+        "installation_id",
+    ],
 )
 def test_core_state_cannot_be_excluded(native_case, path):
     with pytest.raises(ValueError, match="cannot be excluded"):
