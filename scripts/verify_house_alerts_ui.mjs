@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
 import {
+  operationResponse,
+  verifyOperations,
+  verifyLateOperationRead,
+} from "./house-operations-ui-cases.mjs";
+import {
   run,
   fixture,
   origin,
@@ -8,6 +13,7 @@ import {
 } from "./autonomous-ui-runtime.mjs";
 
 const conversation = "00000000-0000-4000-8000-000000000002";
+const ordinaryConversation = "00000000-0000-4000-8000-000000000003";
 const thread = "00000000-0000-0000-0000-000000000099";
 const observed = fixture.observed_at;
 const alert = (sequence, state, delivery, receipt = null) => ({
@@ -39,6 +45,19 @@ function responses({ route, url, json }) {
         created_at: observed,
         message_count: 0,
         house_alerts: true,
+        pending_count: 0,
+        latest_message_at: null,
+        latest_message_preview: null,
+      },
+      {
+        id: ordinaryConversation,
+        thread_id: thread,
+        kind: "letter",
+        title: "合成普通书信",
+        is_default: false,
+        created_at: observed,
+        message_count: 0,
+        house_alerts: false,
         pending_count: 0,
         latest_message_at: null,
         latest_message_preview: null,
@@ -89,9 +108,11 @@ try {
   for (const width of [1440, 390, 320]) {
     let reads = 0;
     let fail = false;
+    const operations = { reads: 0, fail: false };
     await run(
       `house-alerts-${width}`,
       async (args) => {
+        if (await operationResponse(args, operations, observed)) return true;
         if (args.url.pathname.endsWith("/alerts")) {
           reads++;
           if (fail) {
@@ -125,13 +146,25 @@ try {
       },
       async (page) => {
         await page.goto(origin + `/#/letters/${conversation}`);
-        await page.locator(".house-alert-entry").nth(1).waitFor();
+        await page
+          .locator(".house-alert-entry:not(.house-operation-entry)")
+          .nth(1)
+          .waitFor();
+        await verifyOperations(page, operations);
+        assert.match(
+          await page
+            .locator(".house-alerts:not(.house-operations)")
+            .innerText(),
+          /恢复情况已留记录，不再等待唤醒/,
+        );
         assert.equal(
           await page.locator(".house-alert-entry script").count(),
           0,
         );
         assert.match(
-          await page.locator(".house-alerts").innerText(),
+          await page
+            .locator(".house-alerts:not(.house-operations)")
+            .innerText(),
           /值守|尚未开启唤醒/,
         );
         assert.match(
@@ -144,7 +177,10 @@ try {
         });
         await older.focus();
         await page.keyboard.press("Enter");
-        await page.locator(".house-alert-entry").nth(2).waitFor();
+        await page
+          .locator(".house-alert-entry:not(.house-operation-entry)")
+          .nth(2)
+          .waitFor();
         assert.equal(
           await page
             .locator("#house-alert-title")
@@ -152,14 +188,35 @@ try {
           true,
         );
         fail = true;
-        await page.locator(".house-alerts-heading button").click();
-        await page.locator(".house-alerts [role=alert]").waitFor();
-        assert.equal(await page.locator(".house-alert-entry").count(), 3);
+        await page
+          .locator(
+            ".house-alerts:not(.house-operations) .house-alerts-heading button",
+          )
+          .click();
+        await page
+          .locator(".house-alerts:not(.house-operations) [role=alert]")
+          .waitFor();
+        assert.equal(
+          await page
+            .locator(".house-alert-entry:not(.house-operation-entry)")
+            .count(),
+          3,
+        );
         fail = false;
-        await page.locator(".house-alerts-heading button").click();
-        await page.locator(".house-alert-entry").nth(1).waitFor();
+        await page
+          .locator(
+            ".house-alerts:not(.house-operations) .house-alerts-heading button",
+          )
+          .click();
+        await page
+          .locator(".house-alert-entry:not(.house-operation-entry)")
+          .nth(1)
+          .waitFor();
         await page.waitForFunction(
-          () => document.querySelectorAll(".house-alert-entry").length === 2,
+          () =>
+            document.querySelectorAll(
+              ".house-alert-entry:not(.house-operation-entry)",
+            ).length === 2,
         );
         assert.equal(
           await page.locator(".private-gate > .connection-problem").count(),
@@ -173,6 +230,7 @@ try {
           false,
         );
         const before = reads;
+        const operationsBefore = operations.reads;
         const session = await page.context().newCDPSession(page);
         await session.send("Performance.enable");
         const start = await session.send("Performance.getMetrics");
@@ -185,23 +243,77 @@ try {
           "idle tasks did not settle",
         );
         assert.equal(reads, before, "idle alert history must not poll");
+        assert.equal(
+          operations.reads,
+          operationsBefore,
+          "idle operation records must not poll",
+        );
         await session.detach();
         await page.getByRole("link", { name: "← 所有信", exact: true }).click();
-        await page.locator(".letter-envelope").waitFor();
+        await page.locator(".letter-envelope").first().waitFor();
         assert.match(
-          await page.locator(".envelope-meta").innerText(),
+          await page.locator(".envelope-meta").first().innerText(),
           /值守观察与米洛回执/,
         );
         assert.doesNotMatch(
-          await page.locator(".envelope-meta").innerText(),
+          await page.locator(".envelope-meta").first().innerText(),
           /还空着/,
         );
-        await page.locator(".letter-envelope").click();
+        await page.locator(".letter-envelope").first().click();
         await page.locator(".house-alert-entry").nth(1).waitFor();
+        await verifyLateOperationRead(page, operations, ordinaryConversation);
+        await page.evaluate((id) => {
+          location.hash = `/letters/${id}`;
+        }, conversation);
+        await page.locator(".house-operation-entry").nth(1).waitFor();
       },
       { viewport: { width, height: 844 }, reducedMotion: "reduce", shot: true },
     );
   }
+  const operations = { reads: 0, fail: false };
+  await run(
+    "house-operations-identity-reset",
+    async (args) => {
+      if (await operationResponse(args, operations, observed)) return true;
+      if (args.url.pathname === "/api/auth/logout") {
+        await args.route.fulfill({ status: 204 });
+        return true;
+      }
+      if (args.url.pathname.endsWith("/alerts")) {
+        await args.json(args.route, {
+          events: [],
+          next_before: null,
+          has_more: false,
+          wake_enabled: true,
+        });
+        return true;
+      }
+      return responses(args);
+    },
+    async (page) => {
+      await page.goto(origin + `/#/letters/${conversation}`);
+      await page.locator(".house-operation-entry").nth(1).waitFor();
+      operations.hold = true;
+      await page
+        .getByRole("button", { name: "重新读取处理记录", exact: true })
+        .click();
+      for (let count = 0; !operations.release && count < 20; count++)
+        await page.waitForTimeout(10);
+      assert.ok(operations.release);
+      await page.getByRole("button", { name: "退出登录", exact: true }).click();
+      await page.waitForFunction(
+        () => !document.querySelector(".house-operations"),
+      );
+      operations.release();
+      await page.waitForTimeout(80);
+      assert.equal(await page.locator(".house-operation-entry").count(), 0);
+      assert.doesNotMatch(
+        await page.locator("body").innerText(),
+        /合成处理记录/,
+      );
+    },
+    { viewport: { width: 390, height: 844 }, reducedMotion: "reduce" },
+  );
 } finally {
   await close();
   finish();

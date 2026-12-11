@@ -6,6 +6,7 @@ import LetterComposer from '../components/LetterComposer.vue'
 import KnockDoor from '../components/KnockDoor.vue'
 import MessageHistory from '../components/MessageHistory.vue'
 import HouseAlertHistory from '../components/HouseAlertHistory.vue'
+import HouseOperationHistory from '../components/HouseOperationHistory.vue'
 import PrivateGate from '../components/PrivateGate.vue'
 import { useLetterFollowing } from '../composables/useLetterFollowing'
 import { usePrivateScope } from '../composables/usePrivateScope'
@@ -208,6 +209,11 @@ watch(
           />
         </div>
         <HouseAlertHistory
+          v-if="isHouseAlerts"
+          :key="letter.id"
+          :conversation-id="letter.id"
+        />
+        <HouseOperationHistory
           v-if="isHouseAlerts"
           :key="letter.id"
           :conversation-id="letter.id"

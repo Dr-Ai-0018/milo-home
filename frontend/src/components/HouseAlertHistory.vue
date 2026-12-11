@@ -29,6 +29,7 @@ const stateLabels: Record<HouseAlert['state'], string> = {
 }
 
 function delivery(event: HouseAlert) {
+  if (event.state === 'normal') return '恢复情况已留记录，不再等待唤醒'
   if (event.delivery_state === 'completed') return event.receipt ? '米洛的回执' : '米洛已收下'
   if (event.delivery_state === 'running') return '米洛正在看；尚无完成回执'
   if (event.delivery_state === 'blocked') return '本次未完成，保留记录待核对'
