@@ -37,7 +37,12 @@ def save_local(database, device, inode, run_id, record, destination, *, clock=ti
         record=record,
     )
     private_create(destination, (document.model_dump_json() + "\n").encode())
-    return {"saved": True, "run_id": str(run_id), "phase": record.phase, "authorizes_action": False}
+    return {
+        "saved": True,
+        "run_id": str(run_id),
+        "phase": record.phase,
+        "authorizes_action": False,
+    }
 
 
 def import_local(store, path):

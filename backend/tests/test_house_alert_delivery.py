@@ -54,7 +54,11 @@ def test_synthetic_receipt_roundtrip_retains_events_and_native_associations(
             event_id=receipt["event_id"],
             phase="note",
             action="observe",
-            target={"kind": "host", "name": "synthetic", "identity": "synthetic-host"},
+            target={
+                "kind": "host",
+                "name": "synthetic",
+                "identity": "synthetic-host",
+            },
             summary="合成观察记录，无真实动作",
             evidence="合成本地协议已完成",
             authorization="隔离验证",

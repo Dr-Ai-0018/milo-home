@@ -1,7 +1,7 @@
 """Translate AWZ's authoritative summary without reimplementing its scope fingerprints."""
 
+from .house_backup_contract import BACKUP_CLASSES, KNOWN_STATUSES, TROUBLED, backup_policies
 from .house_collectors import integer, observation
-from .house_collectors_backup import BACKUP_CLASSES, KNOWN_STATUSES, TROUBLED, backup_policies
 from .house_source_files import read_bytes, read_json
 
 CHECK_AGES = {

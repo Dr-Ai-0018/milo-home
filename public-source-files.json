@@ -104,6 +104,7 @@
     "backend/src/milo_home/house_alert_queue.py",
     "backend/src/milo_home/house_alert_routes.py",
     "backend/src/milo_home/house_alert_store.py",
+    "backend/src/milo_home/house_backup_contract.py",
     "backend/src/milo_home/house_backup_observation.py",
     "backend/src/milo_home/house_collectors.py",
     "backend/src/milo_home/house_collectors_backup.py",

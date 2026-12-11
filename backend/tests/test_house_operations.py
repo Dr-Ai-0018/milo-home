@@ -45,7 +45,13 @@ def operations(queued_alert):
 
 
 def after(record, **changes):
-    return record.model_copy(update={"phase": "after", "outcome": "succeeded", **changes})
+    return record.model_copy(
+        update={
+            "phase": "after",
+            "outcome": "succeeded",
+            **changes,
+        }
+    )
 
 
 def test_records_are_idempotent_scoped_and_readable_only_by_owner(operations, client):
@@ -106,7 +112,11 @@ def test_restart_attempt_is_consumed_even_if_failed_or_unknown(operations):
         OperationRecord.model_validate(
             {
                 **record.model_dump(),
-                "target": {"kind": "unit", "name": "synthetic-*.service", "identity": "synthetic"},
+                "target": {
+                    "kind": "unit",
+                    "name": "synthetic-*.service",
+                    "identity": "synthetic",
+                },
             }
         )
 
@@ -120,7 +130,15 @@ def test_stopped_or_recovered_run_refuses_new_action_and_keeps_unknown_visible(o
     now[0] += 1
     store.receive(SECRET, uuid4(), observation(now[0], "normal"))
     with pytest.raises(ApiError, match="house_ops_not_live"):
-        audit.record(run_id, record.model_copy(update={"action_id": uuid4(), "action": "other"}))
+        audit.record(
+            run_id,
+            record.model_copy(
+                update={
+                    "action_id": uuid4(),
+                    "action": "other",
+                }
+            ),
+        )
     audit.record(
         run_id,
         record.model_copy(

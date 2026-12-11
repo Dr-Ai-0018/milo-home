@@ -1869,6 +1869,13 @@ export interface components {
             incident_id: string;
             /** Recorded At */
             recorded_at: number;
+            /** Published At */
+            published_at: number;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "live" | "local_log";
             /**
              * Author
              * @default 米洛

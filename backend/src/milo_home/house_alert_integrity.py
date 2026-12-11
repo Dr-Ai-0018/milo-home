@@ -57,7 +57,10 @@ def retention_facts(connection, run_id):
         "SELECT * FROM house_alert_receipts WHERE run_id=?",
         (run_id,),
     ).fetchone()
-    facts = {"events": [dict(row) for row in events], "receipt": dict(receipt) if receipt else None}
+    facts = {
+        "events": [dict(row) for row in events],
+        "receipt": dict(receipt) if receipt else None,
+    }
     if connection.execute("PRAGMA user_version").fetchone()[0] >= 45:
         facts["operations"] = [
             dict(row)

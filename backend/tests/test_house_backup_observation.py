@@ -36,7 +36,13 @@ def published_backup(tmp_path):
             }
             for name in BACKUP_CLASSES
         },
-        "checks": {name: {"last_verified_at": NOW - 3600, "fresh": True} for name in CHECK_AGES},
+        "checks": {
+            name: {
+                "last_verified_at": NOW - 3600,
+                "fresh": True,
+            }
+            for name in CHECK_AGES
+        },
         "retired_pending": {},
         "private_unknown_field": "private-repository-and-credentials-not-to-be-published",
     }

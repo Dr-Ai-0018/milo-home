@@ -60,5 +60,13 @@ export function useHouseOperations(conversation: () => string) {
     { immediate: true, flush: 'sync' },
   )
   onBeforeUnmount(() => request?.abort())
-  return { records, more, loading, loaded, problem, read, current: scope.capture }
+  return {
+    records,
+    more,
+    loading,
+    loaded,
+    problem,
+    read,
+    current: scope.capture,
+  }
 }
