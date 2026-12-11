@@ -6,9 +6,8 @@
   "backup": {
     "source_id": "backup-v2",
     "target_id": "backup",
-    "config_file": "/etc/awz-backup-v2/config.json",
-    "state_file": "/var/lib/awz-backup-v2/state/state.json",
-    "health_unit": "awz-backup-v2-health.service"
+    "config_file": "/etc/awz-backup-v2/site-config.json",
+    "observation_file": "/var/lib/awz-backup-v2/state/observation.json"
   },
   "disk": {
     "source_id": "disk-guard",

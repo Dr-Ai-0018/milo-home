@@ -33,15 +33,24 @@ class Source:
 @dataclass(frozen=True, kw_only=True)
 class BackupSource(Source):
     config_file: Path
-    state_file: Path
-    health_unit: str
+    state_file: Path | None = None
+    health_unit: str | None = None
+    observation_file: Path | None = None
     max_age_seconds: int = 35 * 60
 
     def __post_init__(self):
         super().__post_init__()
         absolute_file(self.config_file)
-        absolute_file(self.state_file)
-        checked_unit(self.health_unit, "service")
+        if self.observation_file is not None:
+            absolute_file(self.observation_file)
+        elif self.state_file is None or self.health_unit is None:
+            raise ValueError(
+                "Backup source requires an observation or legacy state and health unit"
+            )
+        if self.state_file is not None:
+            absolute_file(self.state_file)
+        if self.health_unit is not None:
+            checked_unit(self.health_unit, "service")
         positive_seconds(self.max_age_seconds)
 
 

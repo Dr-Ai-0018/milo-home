@@ -113,6 +113,10 @@ def evaluate_backup(source, config_bytes, state, properties, *, now):
 
 
 def collect_backup(source, *, now, unit_runner=systemd_properties):
+    if source.observation_file is not None:
+        from .house_backup_observation import collect_observation
+
+        return collect_observation(source, now=now)
     try:
         return evaluate_backup(
             source,
