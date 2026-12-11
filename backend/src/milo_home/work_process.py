@@ -287,8 +287,6 @@ class _WorkProcess:
         # Recheck after preparation and durable evidence, immediately before spawn.
         if private_read(self.runtime.journal.path.parent / "config.toml") != config.content:
             raise ProtocolError("Runtime configuration changed before launch")
-        if config.model_catalog is not None:
-            config.model_catalog.verify()
         self.checkpoint()
         process = self.unit.launch(command, environment_file=self.environment_file)
         self.unit.wait_ready()

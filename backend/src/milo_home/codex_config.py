@@ -131,6 +131,7 @@ class ModelCatalog:
         return ["-c", "model_catalog_json=" + json.dumps(str(self.path))]
 
     def summary(self):
+        self.verify()
         return {
             "path": str(self.path),
             "sha256": self.sha256,

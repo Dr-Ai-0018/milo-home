@@ -60,6 +60,8 @@ def test_catalogue_drift_refuses_a_launch_and_model_reselection(catalog_case):
     )
     with pytest.raises(ValueError, match="changed"):
         network_command(runtime, selected, ["/synthetic/codex", "app-server", "--stdio"])
+    with pytest.raises(ValueError, match="changed"):
+        selected.model_catalog.summary()
     with pytest.raises(ValueError):
         selected.with_model("synthetic-next-model")
 
