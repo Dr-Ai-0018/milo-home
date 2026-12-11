@@ -57,10 +57,22 @@ def retention_facts(connection, run_id):
         "SELECT * FROM house_alert_receipts WHERE run_id=?",
         (run_id,),
     ).fetchone()
-    return {"events": [dict(row) for row in events], "receipt": dict(receipt) if receipt else None}
+    facts = {"events": [dict(row) for row in events], "receipt": dict(receipt) if receipt else None}
+    if connection.execute("PRAGMA user_version").fetchone()[0] >= 45:
+        facts["operations"] = [
+            dict(row)
+            for row in connection.execute(
+                "SELECT * FROM house_operation_records WHERE run_id=? ORDER BY sequence", (run_id,)
+            )
+        ]
+    return facts
 
 
 def require_retention(facts, run, result=None):
+    from .house_operations_integrity import records_ok
+
+    if not records_ok(facts.get("operations", [])):
+        raise ValueError("Machine operation audit differs from its original action")
     events = facts["events"]
     if not events or any(
         event["run_id"] != run["id"]

@@ -72,6 +72,11 @@ def result_digest(result):
 
 def seal_native_result(runtime, scope, result, *, lease):
     runtime._identity(lease)
+    if scope.house_alerts is not None:
+        from .house_operations import require_complete
+
+        with runtime.database.snapshot() as connection:
+            require_complete(connection, str(scope.run_id))
     saved = NativeMessageStore(runtime.journal).inspect(scope.run_id)
     if saved is None or saved[0] != scope:
         raise ProtocolError("Native reply routing evidence is missing")

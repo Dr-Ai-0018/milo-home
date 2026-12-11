@@ -7521,6 +7521,170 @@
         }
       }
     },
+    "/api/conversations/{conversation_id}/operations": {
+      "get": {
+        "summary": "Operations",
+        "operationId": "operations_api_conversations__conversation_id__operations_get",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/house-alerts/intake": {
       "post": {
         "summary": "Receive",
@@ -10731,6 +10895,200 @@
           "summary"
         ],
         "title": "Observation"
+      },
+      "OperationPage": {
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/OperationView"
+            },
+            "type": "array",
+            "title": "Records"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "records",
+          "next_before",
+          "has_more"
+        ],
+        "title": "OperationPage"
+      },
+      "OperationTarget": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "unit",
+              "container",
+              "process",
+              "path",
+              "host"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "identity": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Identity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "identity"
+        ],
+        "title": "OperationTarget"
+      },
+      "OperationView": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version",
+            "default": 1
+          },
+          "action_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Action Id"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "before",
+              "after",
+              "waiting",
+              "note"
+            ],
+            "title": "Phase"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "observe",
+              "restart",
+              "isolate",
+              "cleanup",
+              "other"
+            ],
+            "title": "Action"
+          },
+          "target": {
+            "$ref": "#/components/schemas/OperationTarget"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Evidence"
+          },
+          "authorization": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Authorization"
+          },
+          "rollback": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Rollback"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "succeeded",
+              "failed",
+              "unknown",
+              "waiting",
+              "no_action"
+            ],
+            "title": "Outcome"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "incident_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Incident Id"
+          },
+          "recorded_at": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Recorded At"
+          },
+          "author": {
+            "type": "string",
+            "const": "米洛",
+            "title": "Author",
+            "default": "米洛"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action_id",
+          "event_id",
+          "phase",
+          "action",
+          "target",
+          "summary",
+          "evidence",
+          "authorization",
+          "rollback",
+          "outcome",
+          "sequence",
+          "run_id",
+          "incident_id",
+          "recorded_at"
+        ],
+        "title": "OperationView"
       },
       "PublicNoteDetail": {
         "properties": {

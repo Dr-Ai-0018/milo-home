@@ -157,6 +157,10 @@ def inspect_constraints(connection, report, version):
         from .shared_billing_constraints import shared_billing_constraints_ok
 
         checks.append(("shared_billing", shared_billing_constraints_ok))
+    if version >= 45:
+        from .house_operations_integrity import constraints_ok as operation_constraints_ok
+
+        checks.append(("house_operations", operation_constraints_ok))
     for name, check in checks:
         valid = check(connection)
         report[f"{name}_constraints_ok"] = valid

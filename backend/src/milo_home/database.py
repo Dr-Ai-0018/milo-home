@@ -53,6 +53,7 @@ MIGRATIONS = (
     (42, "042_execution_recovery.sql"),
     (43, "043_house_alerts.sql"),
     (44, "044_shared_billing.sql"),
+    (45, "045_house_operations.sql"),
 )
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1][0]
 RECORD_TABLES = (
@@ -174,6 +175,7 @@ RECORD_TABLES = (
     "shared_billing_months",
     "shared_billing_admissions",
     "shared_billing_work_waits",
+    "house_operation_records",
 )
 
 

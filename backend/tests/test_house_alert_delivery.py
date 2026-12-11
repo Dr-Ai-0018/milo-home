@@ -35,11 +35,36 @@ def start(queued_alert):
 
 
 @pytest.mark.parametrize("native_reply_case", [str(uuid4())], indirect=True)
-def test_synthetic_receipt_roundtrip_retains_events_and_native_associations(queued_alert):
+def test_synthetic_receipt_roundtrip_retains_events_and_native_associations(
+    queued_alert, monkeypatch
+):
+    from milo_home.house_operations import HouseOperations
+    from milo_home.house_operations_models import OperationRecord
+
     native = start(queued_alert)
     _, store, policy, now, _, receipt = queued_alert
     case, journal, _, _, _ = native
     directory = case[0][4]
+    original = NativeReplyDelivery.execute
+
+    def recorded(delivery):
+        result = original(delivery)
+        record = OperationRecord(
+            action_id=uuid4(),
+            event_id=receipt["event_id"],
+            phase="note",
+            action="observe",
+            target={"kind": "host", "name": "synthetic", "identity": "synthetic-host"},
+            summary="合成观察记录，无真实动作",
+            evidence="合成本地协议已完成",
+            authorization="隔离验证",
+            rollback="无变更",
+            outcome="no_action",
+        )
+        HouseOperations(store.database, clock=lambda: now[0]).record(delivery.run_id, record)
+        return result
+
+    monkeypatch.setattr(NativeReplyDelivery, "execute", recorded)
     assert tick(native)["outcome"] == "succeeded"
     run_id = latest(store.database)["id"]
     scope, events = NativeMessageStore(journal).inspect(run_id)
@@ -88,6 +113,7 @@ def test_synthetic_receipt_roundtrip_retains_events_and_native_associations(queu
     assert NativeMessageStore(copied).inspect(run_id) == (scope, events)
     with Database(root / "restored/business.sqlite3").snapshot() as connection:
         assert connection.execute("SELECT count(*) FROM house_alert_receipts").fetchone()[0] == 1
+        assert connection.execute("SELECT count(*) FROM house_operation_records").fetchone()[0] == 1
     assert requests(native) == before
 
 
@@ -155,3 +181,27 @@ def test_invalid_alert_receipt_does_not_fault_ordinary_reply_service(queued_aler
             is None
         )
     assert not native[1].outstanding()
+
+
+def test_unconfirmed_alert_stop_retains_occupancy_and_fault_protection(queued_alert, monkeypatch):
+    from milo_home.errors import ApiError
+    from milo_home.native_reply_process import NativeReplyProcess
+
+    native = start(queued_alert)
+    close = NativeReplyProcess.close
+
+    def uncertain(process):
+        assert close(process)
+        return False
+
+    monkeypatch.setattr(NativeReplyProcess, "close", uncertain)
+    with pytest.raises(ApiError, match="needs_reconciliation"):
+        tick(native)
+    with queued_alert[1].database.snapshot() as connection:
+        assert connection.execute("SELECT count(*) FROM house_alert_receipts").fetchone()[0] == 0
+        assert (
+            connection.execute(
+                "SELECT fault_code FROM automatic_services WHERE kind='reply'"
+            ).fetchone()[0]
+            == "needs_reconciliation"
+        )

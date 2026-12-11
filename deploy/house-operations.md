@@ -3,15 +3,12 @@
 本片使用独立机器身份，把结构化观察保存在原 owner 的固定「运维提醒」书信中。
 机器凭据只能投递报警；读记录仍须 owner 的普通登录。采集、收件和展示不调用模型。
 
-**当前限制：报警唤醒被代码硬关闭。** 本机 Codex 0.174.0 在已验证的
-readOnly/never 和空 MCP 配置下仍向模型提供执行及通信工具，包括 Responses
-`additional_tools` 内的工具。因此 `wake_enabled: true` 登记会被拒绝，旧开启登记也不能
-领取或启动报警。只改提示词、设置环境变量或重复登记都不能开放这个入口。
-后续必须先实现并验证真正的无工具执行边界，再单独评审启用。
+报警可沿正常原生工具与auto_review策略唤醒，仍须显式开启政策、登记共同金额门及原执行入口。
+每轮最多300秒，恢复事件只留记录。动手前后记录与保护规则见[报警唤醒](house-wakeup.md)。
 
 ## 登记与收件
 
-先在隔离副本显式迁移到 schema 44。`house-alert` 与 `budget` 命令不会隐式迁移。
+先在隔离副本显式迁移到 schema 45。`house-alert` 与 `budget` 命令不会隐式迁移。
 按部署配置的服务数据库账号执行管理命令；值守投递器不持有该账号或业务库权限。
 
 ```bash
@@ -82,7 +79,7 @@ milo-home --config /path/to/site.toml budget check \
 ```
 
 默认口径为北京时间自然月100美元，以权威 quota 换算，包含网站 reply/work/activity；
-报警入口目前硬关闭。手动CLI、续接和历史补回同样受门约束，纯结果补发布不收费也不读账。
+包含登记并启用的报警唤醒。手动CLI、续接和历史补回同样受门约束，纯结果补发布不收费也不读账。
 站外聊天若使用已登记 token，其消费会进入总额；本站门不能阻止站外进程自行启动，
 不得宣称已约束站外的全部入口。
 
@@ -95,7 +92,7 @@ milo-home --config /path/to/site.toml budget check \
 
 迁移为加法表，不重写原身份、原生映射和旧账。发布前必须用现有备份副本完成迁移、
 字段保持、启动和恢复演练，并另交准确的账号、目录权限、采集源、计费来源与 timer 清单。
-本片未授权自动操作任何被监控服务。
+值守凭据不授予运维权限；实际处置沿原约定、原执行身份与动手前后记录。
 
 关闭新 collector/deliver timer 并关闭收件登记即可停用本片；保留事件、spool 和未知结果。
 不能用旧数据库覆盖新写入。发生 schema 升级后优先保持新代码并关闭入口；若回退旧代码，
@@ -103,5 +100,5 @@ milo-home --config /path/to/site.toml budget check \
 
 独立验证入口：`test_house_alert_intake.py`、`test_house_alert_queue.py`、
 `test_house_monitor.py`、`test_shared_billing*.py`、`test_native_reply_presend.py`。
-`test_house_alert_delivery.py` 仅用显式开启的合成能力与 stdio fake 验证结果关联/恢复，
-不证明真实执行器的工具隔离已通过。浏览器验证见 `scripts/verify_house_alerts_ui.mjs`。
+`test_house_alert_delivery.py` 用本地 stdio fake 验证原策略保持、结果关联、停止保护与同代恢复；
+不调用收费上游。浏览器验证见 `scripts/verify_house_alerts_ui.mjs`。

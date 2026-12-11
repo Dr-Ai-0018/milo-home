@@ -89,6 +89,7 @@ def database_context(settings, args):
         "activity",
         "network-policy",
         "house-alert",
+        "house-ops",
         "budget",
     }:
         if args.run_directory:
@@ -122,6 +123,11 @@ def database_context(settings, args):
 
 
 def handle_before_initialization(database, runtime, settings, args):
+    if args.command == "house-ops":
+        from .house_operations_cli import handle
+
+        handle(database, args)
+        return True
     if args.command == "budget":
         from .budget_cli import handle
 
