@@ -5,12 +5,31 @@ import sys
 
 
 def record_context(database_path, run_id):
-    account = pwd.getpwuid(database_path.stat().st_uid)
+    metadata = database_path.stat()
+    account = pwd.getpwuid(metadata.st_uid)
     command = [sys.executable, "-m", "milo_home.cli", "--database", str(database_path)]
     if account.pw_uid != 0:
         command.extend(["--database-user", account.pw_name])
     return {
         "record_command": [*command, "house-ops", "record", "--run", run_id, "--file"],
+        "local_record_command": [
+            *command,
+            "house-ops",
+            "local-record",
+            "--run",
+            run_id,
+            "--database-device",
+            str(metadata.st_dev),
+            "--database-inode",
+            str(metadata.st_ino),
+        ],
+        "local_record_arguments": [
+            "--file",
+            "private_record_json",
+            "--out",
+            "new_private_log_file",
+        ],
+        "import_log_command": [*command, "house-ops", "import-log", "--file"],
         "record_file": "new_private_json_file",
         "schema": "OperationRecord v1",
         "phases": ["before", "after", "waiting", "note"],
@@ -47,7 +66,10 @@ RULES = (
     "名字与identity都要写。重启按同incident和对象最多一次，失败或未知也不返还次数。"
     "无需动作写observe/note/no_action；等待程林决定写waiting，不能把等待写成已做。"
     "记录入口不授予新权限；若本站故障，只在确需立即止损且符合原约定时先写私有本机前置日志，"
-    "恢复后沿原ID补记录；连本机证据也留不下就停止动作。"
+    "用operations.local_record_command加local_record_arguments保存；拿到saved后才继续，"
+    "恢复后用import_log_command导入原日志，不回填假成功或重做动作。"
+    "本机日志只记录，不授予动作许可；不能核清重启历史时也不要再重启。"
+    "连本机证据也留不下就停止动作。"
     "完整保护名单：ai-api、ai-cpa、ai-cpa-manager-plus、ai-subapi、ai-codex-proxy、ai-cx-switch、"
     "ai-aidraw、ai-postgres、ai-redis、prolite-ledger、group-rate-monitor-*、gpufleet、playwright-mcp；"
     "honeypot-*、20x-capture、honeypot-collector、honeypot-loopback-proxy；"

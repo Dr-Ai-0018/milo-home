@@ -84,6 +84,8 @@ class OperationView(OperationRecord):
     run_id: UUID
     incident_id: UUID
     recorded_at: Epoch
+    published_at: Epoch
+    origin: Literal["live", "local_log"]
     author: Literal["米洛"] = "米洛"
 
 

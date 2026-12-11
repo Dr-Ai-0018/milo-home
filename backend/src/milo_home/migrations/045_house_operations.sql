@@ -7,6 +7,8 @@ CREATE TABLE house_operation_records (
     phase TEXT NOT NULL CHECK (phase IN ('before', 'after', 'waiting', 'note')),
     body TEXT NOT NULL,
     recorded_at INTEGER NOT NULL CHECK (recorded_at >= 0),
+    published_at INTEGER NOT NULL CHECK (published_at >= recorded_at),
+    origin_sha256 TEXT CHECK (origin_sha256 IS NULL OR length(origin_sha256) = 64),
     UNIQUE (action_id, phase)
 );
 CREATE INDEX house_operations_run ON house_operation_records(run_id, sequence);

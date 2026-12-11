@@ -15,10 +15,17 @@ class HouseOperations:
         self.database = database
         self.clock = clock
 
-    def record(self, run_id, value):
+    def record(self, run_id, value, *, logged_at=None, origin_sha256=None):
         run_id = str(UUID(str(run_id)))
         record = OperationRecord.model_validate(value)
         now = int(self.clock())
+        stamp = now if logged_at is None else logged_at
+        if (
+            type(stamp) is not int
+            or not 0 <= stamp <= now
+            or (logged_at is None) != (origin_sha256 is None)
+        ):
+            raise ValueError("Invalid original audit time or log identity")
         with self.database.connect(write=True) as connection:
             registration, _ = require_registration(self.database, connection)
             event = bound_event(connection, run_id, str(record.event_id), registration["owner_id"])
@@ -27,20 +34,29 @@ class HouseOperations:
                 (str(record.action_id), record.phase),
             ).fetchone()
             if old:
-                if old["body"] != record.model_dump_json() or old["run_id"] != run_id:
+                if (
+                    old["body"] != record.model_dump_json()
+                    or old["run_id"] != run_id
+                    or logged_at is not None
+                    and (old["recorded_at"] != stamp or old["origin_sha256"] != origin_sha256)
+                ):
                     raise ApiError(409, "house_ops_conflict", "原操作记录的内容发生变化。")
                 return receipt(old)
             if record.phase == "after":
-                require_before(connection, run_id, record, now)
+                require_before(connection, run_id, record, stamp)
             else:
-                require_live(
-                    connection, registration, event, now, changing=record.phase == "before"
-                )
+                if logged_at is None:
+                    require_live(
+                        connection, registration, event, now, changing=record.phase == "before"
+                    )
+                elif not event["created_at"] <= stamp < event["deadline_at"]:
+                    raise ValueError("An emergency pre-action log must belong to its run window")
                 require_new_action(connection, event, record)
             cursor = connection.execute(
                 "INSERT INTO house_operation_records "
-                "(run_id,event_id,incident_id,action_id,phase,body,recorded_at) "
-                "VALUES (?,?,?,?,?,?,?)",
+                "(run_id,event_id,incident_id,action_id,phase,body,recorded_at,"
+                "published_at,origin_sha256) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
                 (
                     run_id,
                     str(record.event_id),
@@ -48,7 +64,9 @@ class HouseOperations:
                     str(record.action_id),
                     record.phase,
                     record.model_dump_json(),
+                    stamp,
                     now,
+                    origin_sha256,
                 ),
             )
             return {
@@ -56,7 +74,8 @@ class HouseOperations:
                 "run_id": run_id,
                 "action_id": str(record.action_id),
                 "phase": record.phase,
-                "recorded_at": now,
+                "recorded_at": stamp,
+                "published_at": now,
             }
 
     def history(self, owner, conversation_id, *, before=None, limit=50):
@@ -77,6 +96,8 @@ class HouseOperations:
                 "records": [
                     {
                         **json.loads(row["body"]),
+                        "published_at": row["published_at"],
+                        "origin": "local_log" if row["origin_sha256"] else "live",
                         **{
                             key: row[key]
                             for key in ("sequence", "run_id", "incident_id", "recorded_at")
@@ -90,7 +111,10 @@ class HouseOperations:
 
 
 def receipt(row):
-    return {key: row[key] for key in ("sequence", "run_id", "action_id", "phase", "recorded_at")}
+    return {
+        key: row[key]
+        for key in ("sequence", "run_id", "action_id", "phase", "recorded_at", "published_at")
+    }
 
 
 def bound_event(connection, run_id, event_id, owner):

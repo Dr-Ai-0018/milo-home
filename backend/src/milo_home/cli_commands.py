@@ -25,6 +25,11 @@ def private_output(path: Path) -> Path:
 
 
 def handle_independent(args):
+    if args.command == "house-ops" and args.house_ops_action == "local-record":
+        from .house_operations_cli import local_record
+
+        local_record(args)
+        return True
     if args.command == "house-alert" and args.house_alert_action == "credential":
         from .house_alert_cli import create_credential
 

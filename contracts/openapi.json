@@ -11063,6 +11063,20 @@
             "minimum": 0.0,
             "title": "Recorded At"
           },
+          "published_at": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Published At"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "live",
+              "local_log"
+            ],
+            "title": "Origin"
+          },
           "author": {
             "type": "string",
             "const": "米洛",
@@ -11086,7 +11100,9 @@
           "sequence",
           "run_id",
           "incident_id",
-          "recorded_at"
+          "recorded_at",
+          "published_at",
+          "origin"
         ],
         "title": "OperationView"
       },
