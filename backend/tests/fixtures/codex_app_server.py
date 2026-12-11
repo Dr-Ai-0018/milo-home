@@ -112,6 +112,8 @@ for line in sys.stdin:
                 },
                 ensure_ascii=False,
             )
+            if scenario == "auto-house-invalid":
+                reply_text = "synthetic invalid house receipt"
         if scenario.startswith("auto-reply"):
             turn["id"] = "native-" + request["params"]["clientUserMessageId"]
             payload = json.loads(request["params"]["input"][0]["text"].rsplit("\n", 1)[-1])

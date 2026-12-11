@@ -20,10 +20,6 @@ from milo_home.runs import RunStore
 
 @pytest.fixture
 def queued_alert(shared_reply, monkeypatch):
-    # Exercise the isolated queue contract only. Production capability stays
-    # closed; no native executor or model is invoked by these state tests.
-    monkeypatch.setattr("milo_home.house_alert_capabilities.wakeup_available", lambda: True)
-    monkeypatch.setattr("milo_home.house_alert_queue.wakeup_available", lambda: True)
     native, *_ = shared_reply
     old = native[0]
     database, owner, *_ = old[0]
@@ -57,7 +53,7 @@ def test_alarm_uses_no_visitor_message_and_freezes_fresh_observation(queued_aler
     assert snapshot["observations"][0]["event_id"] == receipt["event_id"]
     prompt = native_input(snapshot, str(policy.owner_id))
     assert '"source": "restricted_house_alert_observations"' in prompt
-    assert '"execute_actions": false' in prompt
+    assert '"execute_actions": "existing_owner_authorization_only"' in prompt
     with store.database.snapshot() as connection:
         assert connection.execute("SELECT count(*) FROM messages").fetchone()[0] == 0
         context = saved_context(connection, ticket.run_id)
@@ -111,8 +107,8 @@ def test_recovery_supersedes_pending_anomaly_before_any_model(queued_alert):
     recovery, _ = store.receive(SECRET, uuid4(), observation(now[0], "normal"))
     dispatch.reconcile()
     with store.database.snapshot() as connection:
-        selected = candidate(connection, str(policy.owner_id), now[0])
-        assert selected["key"] == "house:" + recovery["event_id"]
+        assert recovery["event_id"] is not None
+        assert candidate(connection, str(policy.owner_id), now[0]) is None
         assert connection.execute("SELECT count(*) FROM runs").fetchone()[0] == 0
 
 
@@ -156,6 +152,40 @@ def test_machine_result_cannot_schedule_or_claim_another_event(queued_alert):
         result.require_scope([uuid4()])
     with pytest.raises(ValueError):
         HouseAlertResult.model_validate({**result.model_dump(), "reception": {"mode": "available"}})
+
+
+def test_alert_deadline_is_capped_without_changing_ordinary_reply_budget(queued_alert):
+    _, store, _, now, dispatch, _ = queued_alert
+    ticket = dispatch.reserve(3600)
+    with store.database.snapshot() as connection:
+        row = connection.execute("SELECT * FROM runs WHERE id=?", (ticket.run_id,)).fetchone()
+        assert row["deadline_at"] - now[0] == 300
+
+
+def test_continuing_incident_with_new_observation_can_wake_after_heartbeat_gap(queued_alert):
+    _, store, policy, now, dispatch, receipt = queued_alert
+    now[0] += 601
+    dispatch.reconcile()
+    with store.database.snapshot() as connection:
+        assert candidate(connection, str(policy.owner_id), now[0]) is None
+    store.receive(SECRET, uuid4(), observation(now[0]))
+    dispatch.reconcile()
+    with store.database.snapshot() as connection:
+        assert candidate(connection, str(policy.owner_id), now[0])["key"] == (
+            "house:" + receipt["event_id"]
+        )
+
+
+def test_wakeup_requires_enabled_common_money_gate(queued_alert, shared_reply):
+    from milo_home.shared_billing_store import SharedBillingStore
+
+    _, store, policy, now, _, _ = queued_alert
+    money_policy = shared_reply[2].model_copy(update={"enabled": False})
+    SharedBillingStore(store.database).configure(money_policy, 1, now[0])
+    with pytest.raises(ValueError, match="registered shared dollar gate"):
+        store.configure(policy, SECRET, 1)
+    with store.database.snapshot() as connection:
+        assert candidate(connection, str(policy.owner_id), now[0]) is None
 
 
 def test_unverified_executor_blocks_even_previously_saved_wakeup(queued_alert, monkeypatch):

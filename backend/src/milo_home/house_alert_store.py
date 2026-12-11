@@ -71,9 +71,11 @@ class HouseAlertStore:
             elif conversation["thread_id"] != thread["id"] or conversation["kind"] != "letter":
                 raise ValueError("The fixed alert conversation must belong to its owner")
             if policy.wake_enabled:
-                from .shared_billing_store import configuration as billing_configuration
+                from .shared_billing_configuration import configuration as billing_configuration
+                from .shared_billing_configuration import registration as billing_registration
 
-                if billing_configuration(connection) is None:
+                billing = billing_configuration(connection)
+                if billing is None or not billing_registration(billing).enabled:
                     raise ValueError("Alert wakeup requires a registered shared dollar gate")
             revision = expected_revision + 1
             connection.execute(

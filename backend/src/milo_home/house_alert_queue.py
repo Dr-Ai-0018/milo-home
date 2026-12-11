@@ -12,6 +12,10 @@ from .house_alert_store import configuration
 from .legacy_permits import legacy_schedule_open
 from .reception import require_reception, settle_due
 from .run_queue import insert_run
+from .shared_billing_configuration import configuration as billing_configuration
+from .shared_billing_configuration import registration as billing_registration
+
+MAX_WAKE_SECONDS = 300
 
 
 def candidate(connection, owner, now):
@@ -23,6 +27,9 @@ def candidate(connection, owner, now):
     policy = AlertPolicy.model_validate_json(row["body"])
     if not policy.enabled or not policy.wake_enabled:
         return None
+    billing = billing_configuration(connection)
+    if billing is None or not billing_registration(billing).enabled:
+        return None
     filename = next(
         item[2] for item in connection.execute("PRAGMA database_list") if item[1] == "main"
     )
@@ -32,7 +39,8 @@ def candidate(connection, owner, now):
     events = connection.execute(
         "SELECT e.* FROM house_alert_events e JOIN house_alert_states s "
         "ON s.source_id=e.source_id AND s.target_id=e.target_id AND s.condition=e.condition "
-        "WHERE e.delivery_state='pending' AND e.revision=? AND e.retry_at<=? "
+        "WHERE e.delivery_state='pending' AND e.state!='normal' "
+        "AND e.revision=? AND e.retry_at<=? "
         "AND e.conversation_id=? AND e.received_at<=? AND s.state=e.state "
         "AND s.incident_id=e.incident_id AND json_extract(s.observation,'$.expires_at')>? "
         "ORDER BY e.received_at,e.sequence LIMIT 1",
@@ -52,7 +60,7 @@ def reserve(connection, scope, selected, timeout, now):
         raise ApiError(409, "work_schedule_closed", "当前只收件，尚未到工作时间。")
     settle_due(connection, now, owner=scope.owner_id)
     require_reception(connection, scope.owner_id, "reply", now)
-    timeout = reserve_budget(connection, now, timeout, required=True)
+    timeout = reserve_budget(connection, now, min(timeout, MAX_WAKE_SECONDS), required=True)
     row = configuration(connection)
     event_id = selected["key"].removeprefix("house:")
     run_id = insert_run(
@@ -123,6 +131,8 @@ def launch_allowed(connection, run, now):
     return bool(
         policy.enabled
         and policy.wake_enabled
+        and billing_configuration(connection) is not None
+        and billing_registration(billing_configuration(connection)).enabled
         and all(
             event["run_id"] == run["id"]
             and event["delivery_state"] == "running"
@@ -154,7 +164,10 @@ def reconcile(connection, now):
         return
     connection.execute(
         "UPDATE house_alert_events AS e SET delivery_state='pending' "
-        "WHERE delivery_state='expired' AND run_id IS NULL AND EXISTS "
+        "WHERE delivery_state='expired' AND run_id IS NULL AND state!='normal' "
+        "AND NOT EXISTS (SELECT 1 FROM house_alert_run_events x "
+        "JOIN wake_dispatches d ON d.run_id=x.run_id "
+        "WHERE x.event_id=e.id AND d.launched_at IS NOT NULL) AND EXISTS "
         "(SELECT 1 FROM house_alert_states s WHERE s.source_id=e.source_id "
         "AND s.target_id=e.target_id AND s.condition=e.condition AND s.state=e.state "
         "AND s.incident_id=e.incident_id AND json_extract(s.observation,'$.expires_at')>?)",

@@ -7,6 +7,7 @@ from .codex_rpc import DeliveryUnknown, ProtocolError, RequestRejected
 from .errors import ApiError
 from .execution_health import blocking_reason, register_entry
 from .execution_outcomes import observe_outcome
+from .house_alert_outcomes import isolated_failure
 from .journal_capacity import can_admit
 from .management_lease import current_boot
 from .native_failure import ADMINISTRATIVE
@@ -80,6 +81,8 @@ class NativeReplyWorker(ReplyWorker):
 
     def _settle_service(self, run, services, *, lease):
         runtime = self.native_runtime
+        if isolated_failure(runtime, run):
+            return
         if runtime.network_policy is None:
             return super()._settle_service(run, services, lease=lease)
         streams = runtime.journal.list_streams(unit=run["unit_name"] + ".service")

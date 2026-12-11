@@ -160,9 +160,9 @@ def test_bad_credential_target_and_disabled_identity_are_closed(alerts):
         receive(alerts)
 
 
-def test_unverified_native_executor_cannot_enable_alert_wakeup(alerts):
+def test_ordinary_native_wakeup_still_requires_registered_shared_money_gate(alerts):
     store, policy, _ = alerts
-    with pytest.raises(ValueError, match="verified tool-free"):
+    with pytest.raises(ValueError, match="registered shared dollar gate"):
         store.configure(policy.model_copy(update={"wake_enabled": True}), SECRET, 1)
     assert store.conversation(str(policy.owner_id))["conversation_id"] == str(
         policy.conversation_id

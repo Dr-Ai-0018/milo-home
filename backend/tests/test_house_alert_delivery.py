@@ -1,4 +1,4 @@
-"""Synthetic routing only; these tests do not certify the blocked native capability."""
+"""Synthetic native routing, original execution policy and recovery; no paid calls."""
 
 import json
 import sqlite3
@@ -10,7 +10,7 @@ from test_house_alert_queue import queued_alert as queued_alert
 from test_journal_retention_scope import reply_report
 from test_native_reply_execution import native_reply_case as native_reply_case
 from test_native_reply_execution import requests, tick
-from test_reply_execution import latest, ready
+from test_reply_execution import latest, ready, send
 from test_reply_readiness import preparation as preparation
 from test_shared_billing_execution import shared_reply as shared_reply
 from test_work_process import fake_units as fake_units
@@ -116,3 +116,42 @@ def test_synthetic_money_refusal_then_same_event_succeeds_without_new_alert(
         event = connection.execute("SELECT * FROM house_alert_events").fetchone()
         assert event["id"] == receipt["event_id"] and event["delivery_state"] == "completed"
         assert connection.execute("SELECT count(*) FROM house_alert_events").fetchone()[0] == 1
+
+
+def test_alert_uses_ordinary_native_policy_and_keeps_next_reply_unchanged(
+    queued_alert, shared_reply, client
+):
+    from shared_billing_support import consumed
+
+    native = start(queued_alert)
+    assert tick(native)["outcome"] == "succeeded"
+    resumes = [row["params"] for row in requests(native) if row["method"] == "thread/resume"]
+    first = resumes[-1]
+    assert first["sandbox"] == "workspace-write"
+    assert first["approvalPolicy"] == "on-request"
+    assert first["approvalsReviewer"] == "auto_review"
+    _, _, policy, state = shared_reply
+    state[policy.sources[0].key].update(consumed(queued_alert[3][0], 1))
+    queued_alert[3][0] += 31
+    native[3][0] = "auto-reply"
+    send(client, native[0])
+    ready(native[0])
+    assert tick(native)["outcome"] == "succeeded"
+    resumes = [row["params"] for row in requests(native) if row["method"] == "thread/resume"]
+    assert resumes[-1] == first
+
+
+def test_invalid_alert_receipt_does_not_fault_ordinary_reply_service(queued_alert):
+    native = start(queued_alert)
+    native[3][0] = "auto-house-invalid"
+    assert tick(native)["outcome"] == "failed"
+    with queued_alert[1].database.snapshot() as connection:
+        row = connection.execute("SELECT delivery_state FROM house_alert_events").fetchone()
+        assert row[0] == "blocked"
+        assert (
+            connection.execute(
+                "SELECT fault_code FROM automatic_services WHERE kind='reply'"
+            ).fetchone()[0]
+            is None
+        )
+    assert not native[1].outstanding()
