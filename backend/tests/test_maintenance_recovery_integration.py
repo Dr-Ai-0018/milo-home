@@ -220,7 +220,8 @@ def test_synthetic_attachment_cold_hot_mapping_and_routes_restore(
         ("message", 1, False, True),
         ("message", 2, False, True),
         ("message", 2, True, True),
-        ("message", 3, False, False),
+        ("message", 3, False, True),
+        ("message", 4, False, False),
         ("policy", 2, False, False),
     ],
 )
