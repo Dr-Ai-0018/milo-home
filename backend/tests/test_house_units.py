@@ -151,3 +151,25 @@ def test_long_uptime_timer_deadlines(deadline, seconds):
     assert late.candidate == "attention"
     with pytest.raises(ValueError):
         monotonic_seconds("1weekend")
+
+
+@pytest.mark.parametrize(
+    ("substate", "age", "candidate"),
+    [
+        ("running", 1, "normal"),
+        ("waiting", 1, "unknown"),
+        ("running", 3601, "attention"),
+        ("running", -1, "unknown"),
+        ("running", None, "unknown"),
+    ],
+)
+def test_infinite_deadline_needs_a_running_timer_and_recent_trigger(substate, age, candidate):
+    props = properties(
+        UnitFileState="enabled",
+        SubState=substate,
+        LastTriggerUSec=NOW - age if age is not None else "",
+        NextElapseUSecRealtime="",
+        NextElapseUSecMonotonic="infinity",
+    )
+    _, sample = evaluate_unit(source("timer"), props, now=NOW)
+    assert sample.candidate == candidate

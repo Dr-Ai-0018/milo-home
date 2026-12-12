@@ -113,9 +113,9 @@ def unit_conclusion(source, properties, *, now, monotonic_now):
             return "attention", False
     realtime = properties.get("NextElapseUSecRealtime")
     monotonic = properties.get("NextElapseUSecMonotonic")
-    if realtime:
+    if realtime and realtime != "infinity":
         return ("normal" if timestamp(realtime) >= now - 60 else "attention"), False
-    if monotonic:
+    if monotonic and monotonic != "infinity":
         due = monotonic_seconds(monotonic)
         return ("normal" if due >= monotonic_now - 60 else "attention"), False
     # A monotonic timer may have no next deadline while its job is running.
