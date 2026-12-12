@@ -48,6 +48,10 @@ def read_summary(settings, database: Path, *, now: int):
 
 
 def publish_summary(path: Path, document: MaintenanceDocument):
+    publish_document(path, document)
+
+
+def publish_document(path: Path, document):
     if os.geteuid() != 0:
         raise ValueError("Only the maintenance collector can publish observations")
     checked_parent(path)

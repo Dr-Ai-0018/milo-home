@@ -104,3 +104,28 @@ def test_timer_disabled_and_unknown_bus_are_not_healthy():
 def test_unit_registration_is_exact(unit):
     with pytest.raises(ValueError):
         replace(source(), unit=unit)
+
+
+@pytest.mark.parametrize("kind", ["oneshot", "timer"])
+def test_collection_uses_property_read_completion(monkeypatch, kind):
+    from milo_home import house_collectors_units
+
+    clock = [NOW]
+    monkeypatch.setattr(house_collectors_units.time, "time", lambda: clock[0])
+
+    def read(_):
+        clock[0] += 1
+        if kind == "timer":
+            return properties(UnitFileState="enabled", LastTriggerUSec=NOW + 1, SubState="running")
+        return properties(
+            ActiveState="inactive",
+            ExecMainStartTimestamp=NOW - 1,
+            ExecMainExitTimestamp=NOW + 1,
+            Result="success",
+            ExecMainStatus="0",
+        )
+
+    facts, sample = collect_unit(source(kind), unit_runner=read)
+    assert sample.observed_at == NOW + 1
+    assert facts[0].state == "normal"
+    assert collect_unit(source(kind), now=NOW, unit_runner=read)[1].state == "unknown"

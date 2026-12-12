@@ -72,6 +72,7 @@ def acknowledge(path, observation):
 
 
 def encoded_configuration(configuration):
-    return hashlib.sha256(
-        json.dumps(configuration.model_dump(mode="json"), sort_keys=True).encode()
-    ).hexdigest()
+    data = configuration.model_dump(mode="json")
+    if data.get("capacity_file") is None:
+        data.pop("capacity_file", None)
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()

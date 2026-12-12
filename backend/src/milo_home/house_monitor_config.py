@@ -18,6 +18,7 @@ class CollectorConfiguration(InputModel):
     spool_directory: Path
     spool_uid: StrictInt = Field(ge=0)
     backup: BackupSource | None = None
+    capacity_file: Path | None = None
     disk: DiskSource | None = None
     cpu: CpuSource | None = None
     units: list[UnitSource] = Field(default_factory=list, max_length=16)
@@ -28,6 +29,10 @@ class CollectorConfiguration(InputModel):
             absolute_file(path)
         if self.state_directory == self.spool_directory:
             raise ValueError("Collector state and sender spool must be separate")
+        if self.capacity_file is not None:
+            absolute_file(self.capacity_file)
+            if self.backup is None:
+                raise ValueError("Capacity observation requires a registered backup target")
         sources = [item for item in (self.backup, self.disk, self.cpu) if item] + self.units
         keys = [(item.source_id, item.target_id) for item in sources]
         if not keys or len(keys) != len(set(keys)):

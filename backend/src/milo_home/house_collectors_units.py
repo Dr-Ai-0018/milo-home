@@ -179,11 +179,16 @@ def evaluate_unit(source, properties, *, now, previous=None, monotonic_now=None)
     return [result], sample
 
 
-def collect_unit(source, *, now, unit_runner=systemd_properties, previous=None, monotonic_now=None):
+def collect_unit(
+    source, *, now=None, unit_runner=systemd_properties, previous=None, monotonic_now=None
+):
     try:
         properties = unit_runner(source.unit)
     except (OSError, ValueError, subprocess.SubprocessError):
         properties = {}
+    # A short job may start or finish while systemctl is reading properties.
+    if now is None:
+        now = int(time.time())
     return evaluate_unit(
         source, properties, now=now, previous=previous, monotonic_now=monotonic_now
     )

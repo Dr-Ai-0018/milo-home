@@ -215,3 +215,45 @@ def test_collector_marks_unobserved_units_unknown_before_oneshot_deadline(
     assert collect_once(config, now=10000)["collected"] == 1
     pending = list(transport.spool_directory.glob("*.json"))
     assert read_pending(pending[0]).state == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("states", "expected"),
+    [
+        (["active", None, "active"], ["normal", None, "normal"]),
+        (["active", None, None], ["normal", None, "unknown"]),
+        (["active", "failed", "active", "active"], ["normal", "attention", None, "normal"]),
+        (["active", "inactive", "inactive"], ["normal", None, "attention"]),
+        (["active", None, "failed"], ["normal", None, "attention"]),
+    ],
+)
+def test_unit_confirmation_across_ticks(transport, tmp_path, monkeypatch, states, expected):
+    import os
+
+    from test_house_units import source
+
+    from milo_home import house_monitor
+    from milo_home.house_collectors_units import collect_unit
+
+    state = tmp_path / "collector"
+    state.mkdir(mode=0o700)
+    config = CollectorConfiguration(
+        state_directory=state,
+        spool_directory=transport.spool_directory,
+        spool_uid=os.geteuid(),
+        units=[source()],
+    )
+    seen = []
+    monkeypatch.setattr(house_monitor, "enqueue", lambda _, __, fact: seen.append(fact.state))
+
+    def read(_):
+        return {"LoadState": "loaded", "ActiveState": _active}
+
+    def collect(*args, **kwargs):
+        return collect_unit(*args, unit_runner=read, **kwargs)
+
+    monkeypatch.setattr(house_monitor, "collect_unit", collect)
+    for index, _active in enumerate(states):
+        seen.clear()
+        collect_once(config, now=10000 + index * 61)
+        assert seen == ([] if expected[index] is None else [expected[index]])

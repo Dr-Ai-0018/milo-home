@@ -41,3 +41,9 @@ milo-home --config /etc/milo-home/site.toml maintenance rehearse \
 预检先解决未分类文件、预算和余盘。capture保存原入口状态，短维护窗口暂停新领、忙则暂缓、停止写入采集，随后只恢复本次原先运行的入口；上传／取回在窗口外做。`--writers-stopped`只适用于明确安排的窗口，不在每日timer中添加。
 
 rehearse不接执行器。可选`--record`仅原库身份与owner仍匹配时登记文件恢复，不代填远端事实。中断时沿本次持久状态恢复入口：`maintenance restore-entries --state-file "$saved_entry_state" --confirm`；不会重做采集、清占用或启动模型。来源身份变化、孤段、未知进程或容量到限时停止对应操作并保留资料，不删映射或重建thread绕过。
+
+collect 和 run 在摘要旁原子更新 backup-capacity.json，仅含采样时间、在线核验组数、
+热区可接新任务的字节预算、冷区字节及段数的用量与上限。计数包括创建连接和封存后有追加的流。
+读取失败不刷新成功时间。值守在任一项达到 75% 时提醒，达到 90% 时升级。
+按当前限制，在线核验组为 192 和 231，热区按预留单流后的 24 MiB 计算。
+容量观察不替代正式采集的逐组停止检查。

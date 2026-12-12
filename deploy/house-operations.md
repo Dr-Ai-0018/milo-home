@@ -102,3 +102,14 @@ milo-home --config /path/to/site.toml budget check \
 `test_house_monitor.py`、`test_shared_billing*.py`、`test_native_reply_presend.py`。
 `test_house_alert_delivery.py` 用本地 stdio fake 验证原策略保持、结果关联、停止保护与同代恢复；
 不调用收费上游。浏览器验证见 `scripts/verify_house_alerts_ui.mjs`。
+
+## 服务复核与成套备份容量
+
+每个 unit 按属性读取完成的时间判定。上轮有效且为正常或异常时，首次不确定的变化只保存候选，
+下轮仍未知则上报，恢复原状则不生成短暂告警。明确失败立即上报。首次无基线或过期仍报未知。
+
+已登记 backup 的采集器可在顶层指定 capacity_file，指向维护摘要同目录的 backup-capacity.json。
+启用前确认该文件新鲜、来源可信且与本站对应。先暂停采集 timer，等当前采集退出，核对旧配置
+与 monitor.json 的 configuration 一致，持状态锁仅替换登记和对应摘要，保留其余状态及队列，
+再恢复 timer。回退时按相反顺序核对并恢复登记和摘要，勿把旧采样覆盖回去。
+此项以 backup-capacity 单独入账，最多增加一条观察。文件缺失、未来时间或满一小时均报未知。

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .codex_config import private_read
 from .house_alert_models import AlertIntakeView
+from .house_backup_capacity import collect_capacity
 from .house_collectors_backup import collect_backup
 from .house_collectors_disk import collect_disk
 from .house_collectors_units import UnitSample, collect_unit, evaluate_unit
@@ -27,6 +28,7 @@ from .house_source_files import read_json, state_lock, write_private_json
 
 
 def collect_once(config, *, now=None):
+    unit_now = now
     now = int(time.time()) if now is None else now
     deadline = time.monotonic() + 20
     state_file = config.state_directory / "monitor.json"
@@ -39,8 +41,11 @@ def collect_once(config, *, now=None):
             )
         observations = []
         units = {}
+        pending = {}
         if config.backup:
             observations.extend(collect_backup(config.backup, now=now))
+            if config.capacity_file:
+                observations.append(collect_capacity(config.backup, config.capacity_file, now=now))
         if config.disk:
             previous = saved.get("disk")
             observations.extend(
@@ -55,6 +60,10 @@ def collect_once(config, *, now=None):
         for unit in config.units:
             key = unit.source_id + ":" + unit.target_id
             previous = saved.get("units", {}).get(key)
+            previous = UnitSample.model_validate(previous) if previous else None
+            prior = saved.get("pending_units", {}).get(key)
+            if previous and prior in {"normal", "attention"}:
+                previous.state = prior
             collector = collect_unit
             options = {}
             if time.monotonic() + 5 > deadline:
@@ -62,10 +71,21 @@ def collect_once(config, *, now=None):
                 options["properties"] = {}
             facts, sample = collector(
                 unit,
-                now=now,
-                previous=UnitSample.model_validate(previous) if previous else None,
+                now=now if collector is evaluate_unit else unit_now,
+                previous=previous,
                 **options,
             )
+            if (
+                not prior
+                and sample.state == "unknown"
+                and previous
+                and (0 < sample.observed_at - previous.observed_at <= unit.validity_seconds)
+            ):
+                if previous.state in {"normal", "attention"}:
+                    # Preserve candidate_since, but never publish an unconfirmed transition.
+                    pending[key] = previous.state
+                    units[key] = sample.model_dump(mode="json")
+                    continue
             observations.extend(facts)
             units[key] = sample.model_dump(mode="json")
         for observation in observations:
@@ -77,6 +97,7 @@ def collect_once(config, *, now=None):
                 "configuration": identity,
                 "observed_at": now,
                 "units": units,
+                "pending_units": pending,
                 "disk": disk.model_dump(mode="json") if disk else None,
             },
         )

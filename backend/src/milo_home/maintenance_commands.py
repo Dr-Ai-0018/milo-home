@@ -13,7 +13,8 @@ from .config import Settings
 from .database import Database
 from .database_identity import ServiceDatabase, private_run_directory
 from .maintenance_backup import preflight_backup, rehearse_for_maintenance
-from .maintenance_cache import checked_parent, publish_summary, read_summary
+from .maintenance_cache import checked_parent, publish_document, publish_summary, read_summary
+from .maintenance_capacity import capacity_report
 from .maintenance_capture import capture_for_maintenance
 from .maintenance_evidence import load_facts, record_fact
 from .maintenance_models import MaintenanceDocument
@@ -135,6 +136,9 @@ def observe(case, args):
             summary=summary,
         ),
     )
+    capacity = capacity_report(case.home, summary.observed_at)
+    if capacity is not None:
+        publish_document(selected.file.with_name("backup-capacity.json"), capacity)
     return {"summary": summary.model_dump(), "maintenance": result}
 
 
