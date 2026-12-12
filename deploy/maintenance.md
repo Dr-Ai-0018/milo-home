@@ -18,7 +18,7 @@ collect／preview沿明确配置的服务账号、原运行目录、工作区和
 
 ## 有限自动维护
 
-`maintenance run --apply`在原资格、共享锁、身份与空间检查下最多封存两流，热16MiB触发；不删除未知或未发布证据，忙碌与异常不推进游标。监视器启动前宿主达到70%暂缓，运行中达到80%或40秒停止自身子进程；systemd另设50秒期限。
+`maintenance run --apply`在原资格、共享锁、身份与空间检查下最多封存两流，热区达到 16 MiB 或未封存流达到 64 条时触发，每次封存前重新检查两项条件；不删除未知或未发布证据，忙碌与异常不推进游标。监视器启动前宿主达到70%暂缓，运行中达到80%或40秒停止自身子进程；systemd另设50秒期限。
 
 用[部署生成器](README.md)生成实际CPU集合、半核／768MiB及每30分钟timer，模板本身不启用服务；先独立采集并核权限，再给API接同一摘要，最后手动启用。停用仅停维护timer，不误停交办或回信。产生冷段后保留兼容读取版本，不删段回退。
 
@@ -35,6 +35,8 @@ milo-home --config /etc/milo-home/site.toml maintenance rehearse \
   --archive "$new_archive" --sha256 "$trusted_digest" \
   --policy "$backup_policy" --out "$new_restore"
 ```
+
+备份对最多 256 个在线进程组逐一核实，包含创建连接及冷段上有追加记录的执行。超限会报告 `process_family_limit`，不截断核验，也不自动认定空闲。
 
 预检先解决未分类文件、预算和余盘。capture保存原入口状态，短维护窗口暂停新领、忙则暂缓、停止写入采集，随后只恢复本次原先运行的入口；上传／取回在窗口外做。`--writers-stopped`只适用于明确安排的窗口，不在每日timer中添加。
 

@@ -49,6 +49,7 @@ def record_fact(settings, database, kind, report, *, now=None):
         "budget_insufficient": "insufficient_space",
         "disk_insufficient": "insufficient_space",
         "writers_unconfirmed": "unavailable",
+        "process_family_limit": "protected_capacity",
     }
     reason = None
     if outcome == "deferred":

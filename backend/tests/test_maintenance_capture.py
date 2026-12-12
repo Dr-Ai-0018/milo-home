@@ -219,3 +219,18 @@ def test_service_database_restores_root_before_reading_private_process_evidence(
     assert observed == [True]
     assert os.geteuid() == 0
     assert all(item.stat().st_uid == account.pw_uid for item in path.parent.iterdir())
+
+
+def test_family_capacity_is_distinct_from_worker_busy(maintenance_case, monkeypatch):
+    from milo_home import maintenance_capture as module
+
+    def overflow(*args):
+        raise module.FamilyLimitExceeded()
+
+    _, units, run, options = maintenance_case
+    monkeypatch.setattr(module, "_quiescent", overflow)
+    report = capture_for_maintenance(**options)
+    assert report["reason"] == "process_family_limit"
+    assert report["status"] == "deferred"
+    assert ("stop", units.api) not in run.calls
+    assert not report["entries"]["restore_pending"]

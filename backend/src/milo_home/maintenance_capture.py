@@ -2,7 +2,7 @@
 
 import time
 
-from .backup_process_evidence import observe_recorded
+from .backup_process_evidence import FamilyLimitExceeded, observe_recorded
 from .errors import ApiError
 from .execution_lock import execution_lock
 from .maintenance_backup import preflight_backup
@@ -87,6 +87,9 @@ def capture_for_maintenance(
                 try:
                     session.workers_idle()
                     idle = _quiescent(database, home, policy)
+                except FamilyLimitExceeded:
+                    report["reason"] = "process_family_limit"
+                    return report
                 except (ApiError, ValueError):
                     idle = False
                 if not idle:

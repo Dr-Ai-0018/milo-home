@@ -22,6 +22,7 @@ from .journal_storage import canonical, fingerprint, version
 from .native_messages import NativeMessageStore
 
 TRIGGER_BYTES = TOTAL_LIMIT - 2 * STREAM_LIMIT
+TRIGGER_STREAMS = 64
 MAX_STREAMS = 2
 SCAN_LIMIT = 64
 FREE_RESERVE_BYTES = 64 * 1024 * 1024
@@ -32,6 +33,7 @@ def _report():
         "status": "preview",
         "automatic_execution_requested": False,
         "trigger_bytes": TRIGGER_BYTES,
+        "trigger_streams": TRIGGER_STREAMS,
         "max_streams": MAX_STREAMS,
         "blocked_by": [],
         "state": None,
@@ -75,7 +77,10 @@ def _state(runtime, lease):
     capacity = journal.capacity()
     storage = journal.storage_summary()
     mapping = NativeMessageStore(journal).capacity()
+    with journal._connect() as connection:
+        streams = connection.execute("SELECT COUNT(*) FROM streams").fetchone()[0]
     state = {
+        "hot_streams": streams - capacity.get("archived_streams", 0),
         "capacity": capacity,
         "storage": storage,
         "mapping": mapping,
@@ -150,6 +155,12 @@ def _space_reasons(state, candidate):
     return []
 
 
+def _due(state):
+    return (
+        state["capacity"]["used_bytes"] >= TRIGGER_BYTES or state["hot_streams"] >= TRIGGER_STREAMS
+    )
+
+
 def _preview(runtime, *, reply_directory, limit, after, end, only_when_due, candidate_limit=None):
     report = _report()
     try:
@@ -159,7 +170,7 @@ def _preview(runtime, *, reply_directory, limit, after, end, only_when_due, cand
             if blocked:
                 report.update(status="blocked", blocked_by=blocked)
                 return report
-            if only_when_due and state["capacity"]["used_bytes"] < TRIGGER_BYTES:
+            if only_when_due and not _due(state):
                 report["status"] = "below_threshold"
                 return report
             streams = _streams(runtime.journal, after, limit)
@@ -215,7 +226,7 @@ def preview(runtime, *, reply_directory=None, limit=SCAN_LIMIT, after=None, time
 def _preflight(runtime, stream_id, reply_directory):
     with execution_lock(runtime.database) as lease:
         state, blocked = _state(runtime, lease)
-        if blocked or state["capacity"]["used_bytes"] < TRIGGER_BYTES:
+        if blocked or not _due(state):
             return state, blocked, False
         candidate = _candidate(runtime, {"id": stream_id, "bytes": 0}, lease, reply_directory)
         if not candidate["eligible"]:

@@ -444,3 +444,16 @@ def test_real_observer_reports_active_then_absent_after_test_stops_synthetic_fam
         unit.stop()
         for pipe in [process.stdin, process.stdout, process.stderr]:
             pipe.close()
+
+
+def test_many_short_histories_remain_in_scope(paired_case):
+    _, _, home, _, journal, _ = paired_case
+    with journal._connect() as connection:
+        connection.executemany(
+            "INSERT INTO streams(id,unit,state) VALUES (?,?,'closed')",
+            [(uuid4().hex, "milo-work-" + uuid4().hex + ".service") for _ in range(79)],
+        )
+    report = observe_recorded(home)
+    assert len(report["families"]) == len(report["observations"]) == 80
+    assert not report["recorded_families_absent_observed"]
+    assert all(not row["absent_observed"] for row in report["observations"])

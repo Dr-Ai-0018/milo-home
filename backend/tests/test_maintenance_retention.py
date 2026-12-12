@@ -177,3 +177,17 @@ def test_deadline_prevents_starting_an_archive(settled, monkeypatch):
 def test_unbounded_or_invalid_invocations_are_rejected(options):
     with pytest.raises(ValueError):
         maintenance.run(None, **options)
+
+
+def test_small_stream_count_triggers_and_stops_at_low_water(settled, monkeypatch):
+    _, runtime, journal, *_ = settled
+    successful_work(settled)
+    monkeypatch.setattr(maintenance, "TRIGGER_BYTES", 16 * 1024 * 1024)
+    monkeypatch.setattr(maintenance, "TRIGGER_STREAMS", 2)
+    original = journal.list_streams()
+    result = maintenance.run(runtime)
+    assert result["status"] == "maintained"
+    assert len(result["archived"]) == 1
+    assert result["state"]["hot_streams"] == 1
+    assert journal.list_streams() == original
+    assert maintenance.run(runtime)["status"] == "below_threshold"
