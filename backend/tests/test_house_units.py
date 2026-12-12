@@ -129,3 +129,25 @@ def test_collection_uses_property_read_completion(monkeypatch, kind):
     assert sample.observed_at == NOW + 1
     assert facts[0].state == "normal"
     assert collect_unit(source(kind), now=NOW, unit_runner=read)[1].state == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("deadline", "seconds"),
+    [
+        ("1w 1d 3h 42min 841.553ms", 704520.841553),
+        ("1month 1w", 3234600),
+        ("1y 1month 1w 1d", 34878600),
+    ],
+)
+def test_long_uptime_timer_deadlines(deadline, seconds):
+    from milo_home.house_collectors_units import monotonic_seconds
+
+    assert monotonic_seconds(deadline) == pytest.approx(seconds, abs=0.000001)
+    props = properties(UnitFileState="enabled", NextElapseUSecMonotonic=deadline)
+    selected = source("timer")
+    _, sample = evaluate_unit(selected, props, now=NOW, monotonic_now=seconds)
+    assert sample.state == "normal"
+    _, late = evaluate_unit(selected, props, now=NOW + 61, monotonic_now=seconds + 61)
+    assert late.candidate == "attention"
+    with pytest.raises(ValueError):
+        monotonic_seconds("1weekend")

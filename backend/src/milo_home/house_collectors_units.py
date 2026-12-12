@@ -58,12 +58,16 @@ def monotonic_seconds(value):
         "min": 60,
         "h": 3600,
         "d": 86400,
+        "w": 604800,
+        # systemd uses a 365.25-day year and one twelfth of it per month.
+        "month": 2629800,
+        "y": 31557600,
     }
     parts = value.split()
     total = 0.0
     for part in parts:
-        match = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)(us|ms|s|min|h|d)", part)
-        if match is None:
+        match = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)([a-z]+)", part)
+        if match is None or match[2] not in factors:
             raise ValueError("Invalid timer monotonic deadline")
         total += float(match[1]) * factors[match[2]]
     return total
